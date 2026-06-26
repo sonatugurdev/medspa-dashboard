@@ -83,7 +83,7 @@ npm run dev
 # Push this directory to a new GitHub repo (e.g. sonatugurdev/medspa-dashboard)
 # Then in Vercel:
 #   New Project → Import repo → Framework: Vite
-#   Add env var: VITE_API_BASE = https://medspa-backend.onrender.com
+#   Add env var: VITE_API_BASE = https://api.glowaai.com
 #   Deploy
 ```
 
@@ -91,7 +91,7 @@ Or via CLI:
 ```bash
 npm install -g vercel
 vercel --prod
-# Set env: VITE_API_BASE = https://medspa-backend.onrender.com
+# Set env: VITE_API_BASE = https://api.glowaai.com
 ```
 
 ### Login

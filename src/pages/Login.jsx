@@ -15,7 +15,7 @@ export default function Login() {
     // Validate key against backend
     try {
       const res = await fetch(
-        `${import.meta.env.VITE_API_BASE || "https://medspa-backend.onrender.com"}/api/dashboard/patients`,
+        `${import.meta.env.VITE_API_BASE || "https://api.glowaai.com"}/api/dashboard/patients`,
         { headers: { "X-Dashboard-Key": key.trim() } }
       );
       if (res.status === 401) {
