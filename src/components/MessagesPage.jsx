@@ -38,8 +38,8 @@ const PATIENT_STAGES = [
 ];
 
 export default function MessagesPage({ onUnauth }) {
-  const { apiKey } = useAuth();
-  const client = apiClient(apiKey);
+  const { token } = useAuth();
+  const client = apiClient(token);
 
   const [conversations, setConversations] = useState([]);
   const [filter, setFilter] = useState("all");
@@ -64,7 +64,7 @@ export default function MessagesPage({ onUnauth }) {
       else setError("Failed to load conversations");
     }
     setLoadingList(false);
-  }, [filter, search, apiKey]);
+  }, [filter, search, token]);
 
   useEffect(() => { loadConversations(); }, [loadConversations]);
 
@@ -93,7 +93,7 @@ export default function MessagesPage({ onUnauth }) {
       else setError("Failed to load conversation");
     }
     setLoadingDetail(false);
-  }, [apiKey]);
+  }, [token]);
 
   useEffect(() => {
     if (selectedId) loadDetail(selectedId);

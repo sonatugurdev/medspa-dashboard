@@ -548,8 +548,8 @@ const TABS = [
 ];
 
 export default function SettingsPage({ onUnauth }) {
-  const { apiKey, logout } = useAuth();
-  const client = apiClient(apiKey);
+  const { token, logout } = useAuth();
+  const client = apiClient(token);
 
   const [activeTab, setActiveTab] = useState("profile");
   const [settings, setSettings] = useState(null);
@@ -575,7 +575,7 @@ export default function SettingsPage({ onUnauth }) {
       setLoading(false);
     };
     load();
-  }, [apiKey]);
+  }, [token]);
 
   const handlePracticeSaved = (updated) => {
     setSettings(prev => ({ ...prev, practice: updated }));

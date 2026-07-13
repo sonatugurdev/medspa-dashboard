@@ -12,8 +12,8 @@ import GlowaMarketingPage from "../components/GlowaMarketingPage";
 import PatientsPage from "../components/PatientsPage";
 
 export default function Dashboard({ onUnauth }) {
-  const { apiKey, logout } = useAuth();
-  const client = apiClient(apiKey);
+  const { token, logout } = useAuth();
+  const client = apiClient(token);
 
   const [screen, setScreen] = useState("overview"); // "overview" | "patients" | "patient" | "session" | "progress" | "settings" | "messages" | "integrations" | "academy" | "marketing"
   const [patients, setPatients] = useState([]);
@@ -35,7 +35,7 @@ export default function Dashboard({ onUnauth }) {
       else setError("Failed to load patients");
     }
     setLoadingPatients(false);
-  }, [apiKey]);
+  }, [token]);
 
   const fetchSession = useCallback(async (sessionId) => {
     setLoadingSession(true);
@@ -48,7 +48,7 @@ export default function Dashboard({ onUnauth }) {
       else setError("Failed to load session");
     }
     setLoadingSession(false);
-  }, [apiKey]);
+  }, [token]);
 
   useEffect(() => { fetchPatients(); }, [fetchPatients]);
 

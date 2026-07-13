@@ -762,8 +762,8 @@ const TABS = [
 ];
 
 export default function IntegrationsPage({ onUnauth }) {
-  const { apiKey, logout } = useAuth();
-  const client = apiClient(apiKey);
+  const { token, logout } = useAuth();
+  const client = apiClient(token);
   const [activeTab, setActiveTab] = useState("apikeys");
 
   const handleUnauth = useCallback(() => {

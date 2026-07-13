@@ -1,32 +1,26 @@
 import { useState } from "react";
-import { useAuth } from "../lib/auth";
+import { supabase } from "../lib/supabaseClient";
 
 export default function Login() {
-  const { login } = useAuth();
-  const [key, setKey] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!key.trim()) return;
+    if (!email.trim() || !password) return;
     setLoading(true);
     setError("");
-    // Validate key against backend
-    try {
-      const res = await fetch(
-        `${import.meta.env.VITE_API_BASE || "https://api.glowaai.com"}/api/dashboard/patients`,
-        { headers: { "X-Dashboard-Key": key.trim() } }
-      );
-      if (res.status === 401) {
-        setError("Invalid API key. Check your credentials.");
-      } else {
-        login(key.trim());
-      }
-    } catch {
-      setError("Cannot reach server. Check your connection.");
+    const { error: signInError } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    if (signInError) {
+      setError("Invalid email or password.");
+      setLoading(false);
     }
-    setLoading(false);
+    // On success, the session listener in App picks this up and swaps to the dashboard.
   };
 
   return (
@@ -85,23 +79,46 @@ export default function Login() {
             }}>Medspa</span>
           </div>
           <p style={{ fontSize: 12.5, color: "var(--text-muted)", marginTop: 10, lineHeight: 1.5 }}>
-            Practitioner dashboard · Sign in with your API key
+            Practitioner dashboard · Sign in to continue
           </p>
         </div>
 
         <form onSubmit={handleSubmit}>
+          <div style={{ marginBottom: 16 }}>
+            <label style={{
+              display: "block", fontSize: 11, fontWeight: 600,
+              textTransform: "uppercase", letterSpacing: "0.07em",
+              color: "var(--text-secondary)", marginBottom: 8
+            }}>Email</label>
+            <input
+              type="email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              placeholder="you@practice.com"
+              autoFocus
+              autoComplete="email"
+              style={{
+                width: "100%", padding: "11px 14px",
+                background: "var(--bg)", border: `1px solid ${error ? "var(--red)" : "var(--border)"}`,
+                borderRadius: 8, fontSize: 13.5, color: "var(--text-primary)",
+                fontFamily: "var(--font-body)", outline: "none",
+                transition: "border-color 0.15s",
+              }}
+            />
+          </div>
+
           <div style={{ marginBottom: 20 }}>
             <label style={{
               display: "block", fontSize: 11, fontWeight: 600,
               textTransform: "uppercase", letterSpacing: "0.07em",
               color: "var(--text-secondary)", marginBottom: 8
-            }}>API Key</label>
+            }}>Password</label>
             <input
               type="password"
-              value={key}
-              onChange={e => setKey(e.target.value)}
-              placeholder="sk-dash-••••••••••••••••"
-              autoFocus
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              placeholder="••••••••••••"
+              autoComplete="current-password"
               style={{
                 width: "100%", padding: "11px 14px",
                 background: "var(--bg)", border: `1px solid ${error ? "var(--red)" : "var(--border)"}`,
@@ -117,22 +134,22 @@ export default function Login() {
 
           <button
             type="submit"
-            disabled={loading || !key.trim()}
+            disabled={loading || !email.trim() || !password}
             style={{
               width: "100%", padding: "12px",
-              background: loading || !key.trim() ? "var(--border)" : "var(--teal)",
-              color: loading || !key.trim() ? "var(--text-muted)" : "white",
+              background: loading || !email.trim() || !password ? "var(--border)" : "var(--teal)",
+              color: loading || !email.trim() || !password ? "var(--text-muted)" : "white",
               border: "none", borderRadius: 8, fontSize: 13.5, fontWeight: 600,
-              cursor: loading || !key.trim() ? "default" : "pointer",
+              cursor: loading || !email.trim() || !password ? "default" : "pointer",
               transition: "all 0.15s", letterSpacing: "0.01em",
             }}
           >
-            {loading ? "Verifying…" : "Enter Dashboard →"}
+            {loading ? "Signing in…" : "Sign in →"}
           </button>
         </form>
 
         <p style={{ marginTop: 24, fontSize: 11.5, color: "var(--text-muted)", textAlign: "center", lineHeight: 1.6 }}>
-          Protected by Glowa AI Auth.<br/>Keys are session-only and never stored.
+          Protected by Glowa AI Auth.
         </p>
       </div>
     </div>
