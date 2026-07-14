@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useAuth, apiClient, PRACTICE_SLUG } from "../lib/auth";
+import { useAuth, apiClient } from "../lib/auth";
 
 // ── Shared helpers (copied from SettingsPage) ──────────────────
 
@@ -312,6 +312,7 @@ function Spinner() {
 // ── API Keys Tab ───────────────────────────────────────────────
 
 function ApiKeysTab({ client, onUnauth }) {
+  const { practiceSlug } = useAuth();
   const [keys, setKeys] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -326,7 +327,7 @@ function ApiKeysTab({ client, onUnauth }) {
       setLoading(true);
       setError(null);
       try {
-        const data = await client.get(`/api/v1/integrations/${PRACTICE_SLUG}/api-keys`);
+        const data = await client.get(`/api/v1/integrations/${practiceSlug}/api-keys`);
         if (!cancelled) setKeys(Array.isArray(data) ? data : (data.keys || []));
       } catch (e) {
         if (!cancelled) {
@@ -338,14 +339,14 @@ function ApiKeysTab({ client, onUnauth }) {
     };
     load();
     return () => { cancelled = true; };
-  }, []);
+  }, [practiceSlug]);
 
   const handleGenerate = async () => {
     if (!newLabel.trim()) return;
     setGenerating(true);
     setError(null);
     try {
-      const data = await client.post(`/api/v1/integrations/${PRACTICE_SLUG}/api-keys`, { label: newLabel.trim() });
+      const data = await client.post(`/api/v1/integrations/${practiceSlug}/api-keys`, { label: newLabel.trim() });
       setBanner({ key: data.raw_key, label: data.label || newLabel.trim() });
       setKeys(prev => [data, ...prev]);
       setNewLabel("");
@@ -360,7 +361,7 @@ function ApiKeysTab({ client, onUnauth }) {
   const handleRevoke = async (keyId) => {
     if (!window.confirm("Revoke this API key? Apps using it will lose access immediately.")) return;
     try {
-      await client.delete(`/api/v1/integrations/${PRACTICE_SLUG}/api-keys/${keyId}`);
+      await client.delete(`/api/v1/integrations/${practiceSlug}/api-keys/${keyId}`);
       setKeys(prev => prev.map(k => k.id === keyId ? { ...k, revoked_at: new Date().toISOString() } : k));
     } catch (e) {
       if (e.message === "UNAUTHORIZED") onUnauth();
@@ -486,6 +487,7 @@ const WEBHOOK_EVENTS = [
 ];
 
 function WebhooksTab({ client, onUnauth }) {
+  const { practiceSlug } = useAuth();
   const [webhooks, setWebhooks] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -501,7 +503,7 @@ function WebhooksTab({ client, onUnauth }) {
       setLoading(true);
       setError(null);
       try {
-        const data = await client.get(`/api/v1/integrations/${PRACTICE_SLUG}/webhooks`);
+        const data = await client.get(`/api/v1/integrations/${practiceSlug}/webhooks`);
         if (!cancelled) setWebhooks(Array.isArray(data) ? data : (data.webhooks || []));
       } catch (e) {
         if (!cancelled) {
@@ -513,7 +515,7 @@ function WebhooksTab({ client, onUnauth }) {
     };
     load();
     return () => { cancelled = true; };
-  }, []);
+  }, [practiceSlug]);
 
   const toggleEvent = (eventVal) => {
     setForm(f => ({
@@ -530,7 +532,7 @@ function WebhooksTab({ client, onUnauth }) {
     setAdding(true);
     setError(null);
     try {
-      const data = await client.post(`/api/v1/integrations/${PRACTICE_SLUG}/webhooks`, {
+      const data = await client.post(`/api/v1/integrations/${practiceSlug}/webhooks`, {
         url: form.url.trim(),
         label: form.label.trim(),
         events: form.events,
@@ -549,7 +551,7 @@ function WebhooksTab({ client, onUnauth }) {
   const handleTest = async (webhook) => {
     setTestResults(prev => ({ ...prev, [webhook.id]: "testing" }));
     try {
-      await client.post(`/api/v1/integrations/${PRACTICE_SLUG}/webhooks/${webhook.id}/test`, {});
+      await client.post(`/api/v1/integrations/${practiceSlug}/webhooks/${webhook.id}/test`, {});
       setTestResults(prev => ({ ...prev, [webhook.id]: "success" }));
     } catch (e) {
       if (e.message === "UNAUTHORIZED") onUnauth();
@@ -567,7 +569,7 @@ function WebhooksTab({ client, onUnauth }) {
   const handleRemove = async (webhookId) => {
     if (!window.confirm("Remove this webhook? It will stop receiving events immediately.")) return;
     try {
-      await client.delete(`/api/v1/integrations/${PRACTICE_SLUG}/webhooks/${webhookId}`);
+      await client.delete(`/api/v1/integrations/${practiceSlug}/webhooks/${webhookId}`);
       setWebhooks(prev => prev.filter(w => w.id !== webhookId));
     } catch (e) {
       if (e.message === "UNAUTHORIZED") onUnauth();

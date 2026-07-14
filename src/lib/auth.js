@@ -1,10 +1,9 @@
 import { createContext, useContext } from "react";
 
-export const AuthContext = createContext({ token: "", logout: () => {} });
+export const AuthContext = createContext({ token: "", practiceSlug: "", logout: () => {} });
 export const useAuth = () => useContext(AuthContext);
 
 const BASE = import.meta.env.VITE_API_BASE || "https://api.glowaai.com";
-export const PRACTICE_SLUG = import.meta.env.VITE_PRACTICE_SLUG || "demo-clinic";
 
 export function apiClient(token) {
   const headers = {

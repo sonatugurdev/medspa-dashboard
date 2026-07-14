@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { useAuth, apiClient, PRACTICE_SLUG } from "../lib/auth";
+import { useAuth, apiClient } from "../lib/auth";
 
 // ── Shared helpers ─────────────────────────────────────────────
 
@@ -143,6 +143,7 @@ const TIMEZONES = [
 // ── Practice Profile Tab ───────────────────────────────────────
 
 function PracticeProfileTab({ settings, onSaved, client, onUnauth }) {
+  const { practiceSlug } = useAuth();
   const p = settings?.practice || {};
   const [form, setForm] = useState({
     name: p.name || "",
@@ -181,7 +182,7 @@ function PracticeProfileTab({ settings, onSaved, client, onUnauth }) {
     setError(null);
     try {
       const updated = await client.patch(
-        `/api/dashboard/settings/${PRACTICE_SLUG}/profile`,
+        `/api/dashboard/settings/${practiceSlug}/profile`,
         form
       );
       onSaved(updated);
@@ -244,6 +245,7 @@ const ROLES = [
 ];
 
 function PractitionerRow({ practitioner, onUpdate, client, onUnauth }) {
+  const { practiceSlug } = useAuth();
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
@@ -251,7 +253,7 @@ function PractitionerRow({ practitioner, onUpdate, client, onUnauth }) {
     setSaving(true);
     try {
       const updated = await client.patch(
-        `/api/dashboard/settings/${PRACTICE_SLUG}/practitioners/${practitioner.id}`,
+        `/api/dashboard/settings/${practiceSlug}/practitioners/${practitioner.id}`,
         { is_active: !practitioner.is_active }
       );
       onUpdate(updated);
@@ -313,6 +315,7 @@ function PractitionerRow({ practitioner, onUpdate, client, onUnauth }) {
 }
 
 function PractitionersTab({ settings, onSettingsUpdate, client, onUnauth }) {
+  const { practiceSlug } = useAuth();
   const practitioners = settings?.practitioners || [];
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({ name: "", email: "", credentials: "", role: "practitioner" });
@@ -327,7 +330,7 @@ function PractitionersTab({ settings, onSettingsUpdate, client, onUnauth }) {
     setError(null);
     try {
       const newP = await client.post(
-        `/api/dashboard/settings/${PRACTICE_SLUG}/practitioners`,
+        `/api/dashboard/settings/${practiceSlug}/practitioners`,
         form
       );
       onSettingsUpdate(prev => ({
@@ -426,6 +429,7 @@ function PractitionersTab({ settings, onSettingsUpdate, client, onUnauth }) {
 // ── Analysis Settings Tab ──────────────────────────────────────
 
 function AnalysisSettingsTab({ settings, onSaved, client, onUnauth }) {
+  const { practiceSlug } = useAuth();
   const concerns = settings?.concern_options || [];
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -457,7 +461,7 @@ function AnalysisSettingsTab({ settings, onSaved, client, onUnauth }) {
     }));
     try {
       const result = await client.patch(
-        `/api/dashboard/settings/${PRACTICE_SLUG}/profile`,
+        `/api/dashboard/settings/${practiceSlug}/profile`,
         { concern_options: updated }
       );
       onSaved(result);
@@ -548,7 +552,7 @@ const TABS = [
 ];
 
 export default function SettingsPage({ onUnauth }) {
-  const { token, logout } = useAuth();
+  const { token, practiceSlug, logout } = useAuth();
   const client = apiClient(token);
 
   const [activeTab, setActiveTab] = useState("profile");
@@ -566,7 +570,7 @@ export default function SettingsPage({ onUnauth }) {
       setLoading(true);
       setError(null);
       try {
-        const data = await client.get(`/api/dashboard/settings/${PRACTICE_SLUG}`);
+        const data = await client.get(`/api/dashboard/settings/${practiceSlug}`);
         setSettings(data);
       } catch (e) {
         if (e.message === "UNAUTHORIZED") handleUnauth();
@@ -575,7 +579,7 @@ export default function SettingsPage({ onUnauth }) {
       setLoading(false);
     };
     load();
-  }, [token]);
+  }, [token, practiceSlug]);
 
   const handlePracticeSaved = (updated) => {
     setSettings(prev => ({ ...prev, practice: updated }));
