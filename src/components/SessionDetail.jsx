@@ -1,4 +1,10 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
+import SeverityBadge, { getSeverityConfig, severityRank } from "./SeverityBadge";
+
+/** @typedef {import("../lib/sessionTypes").SessionDetailResponse} SessionDetailResponse */
+
+const MAGNIFIER_ZOOM = 2.5;
+const MAGNIFIER_SIZE = 170;
 
 const TABS = [
   { id: "overview", label: "Overview" },
@@ -10,6 +16,12 @@ const TABS = [
 
 export default function SessionDetail({ session, detail, loading }) {
   const [tab, setTab] = useState("overview");
+  const topRef = useRef(null);
+
+  const goToTab = (id) => {
+    setTab(id);
+    topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   if (loading) {
     return (
@@ -25,20 +37,12 @@ export default function SessionDetail({ session, detail, loading }) {
 
   const analysis = detail.analysis || {};
   const cv = analysis.cv_scores || {};
-  // Merge top-level fitzpatrick/glogau into clinical so OverviewTab reads one place
-  const clinical = {
-    ...(analysis.clinical || {}),
-    fitzpatrick_type: analysis.fitzpatrick_type || (analysis.clinical || {}).fitzpatrick_type,
-    fitzpatrick_description: analysis.fitzpatrick_description,
-    glogau_class: analysis.glogau_class || (analysis.clinical || {}).glogau_class,
-    glogau_description: analysis.glogau_description,
-  };
   const patient = detail.patient || {};
   // consent.hipaa or consent.photo = has consented
   const consentOnFile = detail.session?.consent?.hipaa || detail.session?.consent?.photo;
 
   return (
-    <div>
+    <div ref={topRef}>
       {/* Session meta */}
       <div style={{ marginBottom: 24, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
         <div>
@@ -68,24 +72,10 @@ export default function SessionDetail({ session, detail, loading }) {
               background: "var(--surface)", border: "1px solid var(--border)",
               borderRadius: 10, padding: "14px 16px",
             }}>
-              <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)", marginBottom: 8 }}>AI Summary</div>
+              <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)", marginBottom: 8 }}>Clinical Summary</div>
               <p style={{ fontSize: 12.5, color: "var(--text-secondary)", lineHeight: 1.7 }}>
                 {analysis.headline_summary}
               </p>
-            </div>
-          )}
-
-          {/* Flags */}
-          {(patient.medical_flags || []).length > 0 && (
-            <div style={{
-              marginTop: 14,
-              background: "var(--red-subtle)", border: "1px solid var(--red)",
-              borderRadius: 10, padding: "12px 14px",
-            }}>
-              <div style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--red)", marginBottom: 8 }}>⚠ Clinical Flags</div>
-              {patient.medical_flags.map((f, i) => (
-                <div key={i} style={{ fontSize: 12, color: "var(--red)", marginBottom: 3 }}>· {f}</div>
-              ))}
             </div>
           )}
         </div>
@@ -113,10 +103,10 @@ export default function SessionDetail({ session, detail, loading }) {
           </div>
 
           {/* Tab content */}
-          {tab === "overview" && <OverviewTab analysis={analysis} clinical={clinical} patient={patient} session={detail.session} />}
-          {tab === "skin_analysis" && <SkinAnalysisTab cv={cv} concerns={detail.concerns || []} maskUrls={analysis.mask_urls || {}} />}
-          {tab === "clinical" && <ClinicalTab clinical={clinical} analysis={analysis} />}
-          {tab === "treatment" && <TreatmentTab analysis={analysis} concerns={detail.concerns || []} />}
+          {tab === "overview" && <OverviewTab analysis={analysis} patient={patient} session={detail.session} concerns={detail.concerns || []} onNavigateToClinical={() => goToTab("clinical")} />}
+          {tab === "skin_analysis" && <SkinAnalysisTab cv={cv} maskUrls={analysis.mask_urls || {}} />}
+          {tab === "clinical" && <ClinicalTab analysis={analysis} onNavigateToIntake={() => goToTab("intake")} />}
+          {tab === "treatment" && <TreatmentTab analysis={analysis} onNavigateToClinical={() => goToTab("clinical")} />}
           {tab === "intake" && <IntakeTab patient={patient} session={detail.session} skinProfile={detail.session?.skin_profile} />}
         </div>
       </div>
@@ -127,8 +117,11 @@ export default function SessionDetail({ session, detail, loading }) {
 // ── Photo Panel ──
 function PhotoPanel({ photos }) {
   const [selected, setSelected] = useState(0);
-  const frontal = photos.filter(p => p.photo_type === "frontal" || !p.photo_type);
-  const others = photos.filter(p => p.photo_type !== "frontal" && p.photo_type);
+  const [lens, setLens] = useState(null);
+  const containerRef = useRef(null);
+  const isFrontal = (p) => p.photo_type === "frontal" || p.photo_type === "front" || !p.photo_type;
+  const frontal = photos.filter(isFrontal);
+  const others = photos.filter(p => !isFrontal(p));
   const ordered = [...frontal, ...others];
 
   if (ordered.length === 0) {
@@ -151,14 +144,29 @@ function PhotoPanel({ photos }) {
 
   const current = ordered[selected];
 
+  const handleMouseMove = (e) => {
+    const rect = containerRef.current.getBoundingClientRect();
+    setLens({
+      x: e.clientX - rect.left,
+      y: e.clientY - rect.top,
+      width: rect.width,
+      height: rect.height,
+    });
+  };
+
   return (
     <div>
-      <div style={{
-        background: "var(--bg)", border: "1px solid var(--border)",
-        borderRadius: 10, overflow: "hidden", aspectRatio: "3/4",
-        display: "flex", alignItems: "center", justifyContent: "center",
-        position: "relative",
-      }}>
+      <div
+        ref={containerRef}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={() => setLens(null)}
+        style={{
+          background: "var(--bg)", border: "1px solid var(--border)",
+          borderRadius: 10, overflow: "hidden", aspectRatio: "3/4",
+          display: "flex", alignItems: "center", justifyContent: "center",
+          position: "relative", cursor: lens ? "none" : "zoom-in",
+        }}
+      >
         <img
           src={current.signed_url}
           alt={current.photo_type || "Intake photo"}
@@ -173,11 +181,28 @@ function PhotoPanel({ photos }) {
         }}>
           {current.photo_type || "Frontal"}
         </div>
+        {lens && (
+          <div style={{
+            position: "absolute",
+            left: lens.x - MAGNIFIER_SIZE / 2,
+            top: lens.y - MAGNIFIER_SIZE / 2,
+            width: MAGNIFIER_SIZE, height: MAGNIFIER_SIZE,
+            borderRadius: "50%",
+            border: "3px solid white",
+            boxShadow: "0 4px 16px rgba(0,0,0,0.45), inset 0 0 0 1px rgba(0,0,0,0.15)",
+            pointerEvents: "none",
+            backgroundImage: `url(${current.signed_url})`,
+            backgroundRepeat: "no-repeat",
+            backgroundSize: `${lens.width * MAGNIFIER_ZOOM}px ${lens.height * MAGNIFIER_ZOOM}px`,
+            backgroundPosition: `${-(lens.x * MAGNIFIER_ZOOM - MAGNIFIER_SIZE / 2)}px ${-(lens.y * MAGNIFIER_ZOOM - MAGNIFIER_SIZE / 2)}px`,
+            zIndex: 10,
+          }} />
+        )}
       </div>
       {ordered.length > 1 && (
         <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
           {ordered.map((p, i) => (
-            <div key={i} onClick={() => setSelected(i)} style={{
+            <div key={i} onClick={() => { setSelected(i); setLens(null); }} style={{
               width: 56, height: 56, borderRadius: 6, overflow: "hidden",
               border: `2px solid ${selected === i ? "var(--teal)" : "var(--border)"}`,
               cursor: "pointer", flexShrink: 0,
@@ -193,33 +218,52 @@ function PhotoPanel({ photos }) {
 }
 
 // ── Overview Tab ──
-function OverviewTab({ analysis, clinical, patient, session }) {
-  const cv = analysis.cv_scores || {};
+function OverviewTab({ analysis, patient, session, concerns, onNavigateToClinical }) {
+  const fitz = getFitzpatrick(analysis, patient);
+  const glogau = getGlogau(analysis, patient);
+  const hasCategories = analysis.categories && typeof analysis.categories === "object" && Object.keys(analysis.categories).length > 0;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       {/* Classifications */}
       <SectionCard title="Skin Classification">
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
-          <ClassRow label="Fitzpatrick" value={clinical.fitzpatrick_type ? `Type ${toRoman(clinical.fitzpatrick_type)}` : "—"} desc={FITZPATRICK_DESC[toRoman(clinical.fitzpatrick_type)] || ""} />
-          <ClassRow label="Glogau" value={clinical.glogau_class ? `Class ${clinical.glogau_class}` : (clinical.glogau_description ? "See desc." : "—")} desc={GLOGAU_DESC[clinical.glogau_class] || clinical.glogau_description || ""} />
+          <ClassRow label="Fitzpatrick" value={fitz.type ? `Type ${toRoman(fitz.type)}` : "—"} desc={fitz.description} />
+          <ClassRow label="Glogau" value={glogau.class ? `Class ${glogau.class}` : "—"} desc={glogau.description} />
           <ClassRow label="Skin Type" value={patient.skin_type || "—"} />
-          <ClassRow label="Sensitivity" value={patient.sensitivity || "—"} />
+          {analysis.skin_age != null && (
+            <ClassRow label="Skin Age" value={`${analysis.skin_age}`} desc="estimated" />
+          )}
         </div>
       </SectionCard>
 
-      {/* CV Score summary */}
-      {Object.keys(cv).length > 0 && (
+      {/* 5 main category scores, matching the intake app's ScoreRevealScreen category bars */}
+      {hasCategories && (
         <SectionCard title="Skin Health Scores">
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
-            {CV_METRICS.map(m => {
-              const val = cv[m.key];
-              if (val == null) return null;
-              return <CVMetricRow key={m.key} label={m.label} value={val} max={m.max} />;
-            })}
-          </div>
-          <div style={{ marginTop: 10, padding: "10px 12px", background: "var(--bg)", borderRadius: 7, fontSize: 11.5, color: "var(--text-muted)", lineHeight: 1.6 }}>
-            MakeupAR HD Analysis · Higher score = healthier skin (0–100)
+          <CategoryScoreBars categories={analysis.categories} />
+          {onNavigateToClinical && (
+            <button type="button" onClick={onNavigateToClinical} style={{
+              marginTop: 14, background: "none", border: "none", padding: 0,
+              color: "var(--teal)", fontSize: 12, fontWeight: 600, cursor: "pointer",
+              fontFamily: "var(--font-body)",
+            }}>
+              View full clinical detail →
+            </button>
+          )}
+        </SectionCard>
+      )}
+
+      {/* Concerns the patient flagged during intake */}
+      {(concerns || []).length > 0 && (
+        <SectionCard title={`Patient Concerns (${concerns.length})`}>
+          <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+            {concerns.map((c, i) => (
+              <span key={i} style={{
+                padding: "5px 12px", borderRadius: 6, fontSize: 13, fontWeight: 500,
+                background: "var(--teal-subtle)", color: "var(--teal)",
+                border: "1px solid var(--teal)",
+              }}>{c.label || c.name || c.concern_label || c.key}</span>
+            ))}
           </div>
         </SectionCard>
       )}
@@ -260,7 +304,7 @@ function OverviewTab({ analysis, clinical, patient, session }) {
 }
 
 // ── Skin Analysis Tab ──
-function SkinAnalysisTab({ cv, concerns, maskUrls }) {
+function SkinAnalysisTab({ cv, maskUrls }) {
   const [activeMask, setActiveMask] = useState(null);
 
   const masks = CV_METRICS
@@ -325,22 +369,7 @@ function SkinAnalysisTab({ cv, concerns, maskUrls }) {
         </SectionCard>
       )}
 
-      {/* Concerns */}
-      {concerns.length > 0 && (
-        <SectionCard title={`Patient Concerns (${concerns.length})`}>
-          <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
-            {concerns.map((c, i) => (
-              <span key={i} style={{
-                padding: "5px 12px", borderRadius: 6, fontSize: 13, fontWeight: 500,
-                background: "var(--teal-subtle)", color: "var(--teal)",
-                border: "1px solid var(--teal)",
-              }}>{c.label || c.name || c.concern_label || c.key}</span>
-            ))}
-          </div>
-        </SectionCard>
-      )}
-
-      {masks.length === 0 && concerns.length === 0 && (
+      {masks.length === 0 && (
         <EmptyState message="No skin analysis data for this session." />
       )}
     </div>
@@ -349,9 +378,12 @@ function SkinAnalysisTab({ cv, concerns, maskUrls }) {
 
 // ── Clinical Intel Tab ──
 const CATEGORY_LABELS = {
+  redness: "Redness",
+  texture: "Texture",
+  wrinkles: "Wrinkles",
   volume_loss: "Volume Loss",
+  pigmentation: "Pigmentation",
   skin_laxity: "Skin Laxity",
-  texture: "Skin Texture",
   tone_evenness: "Tone & Evenness",
   hydration: "Hydration",
   redness_vascular: "Redness / Vascular",
@@ -362,34 +394,156 @@ const CATEGORY_LABELS = {
   skin_quality: "Overall Skin Quality",
 };
 
-const SEV_STYLE = {
-  none:     { bg: "var(--green-subtle)",  fg: "var(--green)" },
-  mild:     { bg: "var(--teal-subtle)",   fg: "var(--teal)" },
-  moderate: { bg: "var(--amber-subtle)",  fg: "var(--amber)" },
-  severe:   { bg: "var(--red-subtle)",    fg: "var(--red)" },
-};
+// The backend has been observed returning analysis.clinical as either an array of
+// {category, explanation, severity} objects, or as an object keyed by category
+// (e.g. {texture: {explanation, severity}}) — normalize both shapes to the array form.
+function normalizeClinical(clinical) {
+  if (Array.isArray(clinical)) return clinical;
+  if (clinical && typeof clinical === "object") {
+    return Object.entries(clinical).map(([category, data]) => ({ category, ...(data || {}) }));
+  }
+  return [];
+}
 
-function ClinicalTab({ clinical, analysis }) {
-  // clinical_observations lives at analysis.clinical (array) OR analysis.clinical_observations
-  const rawObs = Array.isArray(analysis.clinical)
-    ? analysis.clinical
-    : Array.isArray(analysis.clinical_observations)
-      ? analysis.clinical_observations
-      : [];
-  const observations = rawObs.filter(o => o.severity && o.severity !== "none");
+// analysis.categories → per-category numeric score + short descriptive label, matching the
+// intake app's ScoreRevealScreen.jsx CategoryBar convention (same 80/60 color thresholds and
+// weakest-first sort order).
+function categoryScoreColor(score) {
+  return score >= 80 ? "var(--green)" : score >= 60 ? "var(--amber)" : "var(--red)";
+}
 
-  const sevOrder = ["severe", "moderate", "mild"];
-  const sorted = [...observations].sort((a, b) => {
-    const ai = sevOrder.indexOf(a.severity), bi = sevOrder.indexOf(b.severity);
-    return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
-  });
+function CategoryScoreBar({ label, score, scoreLabel }) {
+  const color = categoryScoreColor(score);
+  return (
+    <div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 6 }}>
+        <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)", flexShrink: 0 }}>{label}</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+          {scoreLabel && (
+            <span style={{
+              fontSize: 10.5, fontWeight: 600, color,
+              background: `${color}15`, padding: "2px 8px", borderRadius: 20,
+              whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+            }}>{scoreLabel}</span>
+          )}
+          <span style={{ fontSize: 15, fontWeight: 700, color, minWidth: 22, textAlign: "right" }}>{score}</span>
+        </div>
+      </div>
+      <div style={{ height: 8, borderRadius: 5, background: "var(--border)", overflow: "hidden" }}>
+        <div style={{ width: `${Math.max(0, Math.min(100, score))}%`, height: "100%", borderRadius: 5, background: color }} />
+      </div>
+    </div>
+  );
+}
 
+function CategoryScoreBars({ categories }) {
+  const entries = categories && typeof categories === "object" ? Object.entries(categories) : [];
+  const rows = entries
+    .map(([key, val]) => ({
+      key,
+      label: CATEGORY_LABELS[key] || key.replace(/_/g, " "),
+      score: typeof val?.score === "number" ? val.score : (typeof val === "number" ? val : null),
+      scoreLabel: val?.label || null,
+    }))
+    .filter(c => c.score != null)
+    .sort((a, b) => a.score - b.score); // weakest area first, matching the intake app
+
+  if (rows.length === 0) return null;
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      {rows.map(c => <CategoryScoreBar key={c.key} label={c.label} score={c.score} scoreLabel={c.scoreLabel} />)}
+    </div>
+  );
+}
+
+// Full-detail list for the Clinical Intel tab — always-expanded explanation, sorted worst-first.
+function ClinicalObservationsList({ clinical }) {
+  const items = Array.isArray(clinical) ? clinical : [];
+  if (items.length === 0) return null;
+  const sorted = [...items].sort((a, b) => severityRank(b.severity) - severityRank(a.severity));
+
+  return (
+    <SectionCard title="Clinical Observations">
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {sorted.map((obs, i) => {
+          const label = CATEGORY_LABELS[obs.category] || (obs.category || "Observation").replace(/_/g, " ");
+          const config = getSeverityConfig(obs.severity);
+          return (
+            <div key={i} style={{
+              background: "var(--bg)", border: "1px solid var(--border)",
+              borderLeft: `4px solid ${config?.color || "var(--border)"}`,
+              borderRadius: 8, padding: "12px 14px",
+            }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: obs.explanation ? 6 : 0 }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)", textTransform: "capitalize", flex: 1 }}>{label}</span>
+                <SeverityBadge severity={obs.severity} />
+              </div>
+              {obs.explanation && (
+                <p style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.7, margin: 0 }}>
+                  {obs.explanation}
+                </p>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </SectionCard>
+  );
+}
+
+function CrossViewObservations({ observations }) {
+  const items = Array.isArray(observations) ? observations : [];
+  if (items.length === 0) return null;
+  return (
+    <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderLeft: "4px solid var(--text-muted)", borderRadius: 10, padding: "12px 16px" }}>
+      <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>
+        Cross-View Findings
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+        {items.map((s, i) => (
+          <div key={i} style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.5 }}>
+            {typeof s === "string" ? `• ${s}` : `• ${s.observation || s.note || JSON.stringify(s)}`}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Full detail — each contraindication as its own row (not comma-joined), for the Clinical Intel tab.
+function ContraindicationsDetail({ contraindications }) {
+  const items = Array.isArray(contraindications) ? contraindications : [];
+  if (items.length === 0) return null;
+  return (
+    <SectionCard title="Contraindications — Detail">
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        {items.map((c, i) => {
+          const text = typeof c === "string" ? c : c.name || c.flag || c.reason || c.message || JSON.stringify(c);
+          return (
+            <div key={i} style={{
+              display: "flex", alignItems: "flex-start", gap: 8,
+              padding: "10px 12px", background: "var(--red-subtle)",
+              border: "1px solid var(--red)", borderRadius: 8,
+            }}>
+              <span style={{ fontSize: 14, color: "var(--red)", flexShrink: 0, lineHeight: 1.4 }}>⚠</span>
+              <span style={{ fontSize: 13, color: "var(--red)", lineHeight: 1.6 }}>{text}</span>
+            </div>
+          );
+        })}
+      </div>
+    </SectionCard>
+  );
+}
+
+function ClinicalTab({ analysis, onNavigateToIntake }) {
+  const observations = normalizeClinical(analysis.clinical);
   const contraindications = Array.isArray(analysis.contraindications) ? analysis.contraindications : [];
   const strengths = Array.isArray(analysis.strengths) ? analysis.strengths : [];
   const improvements = Array.isArray(analysis.improvements) ? analysis.improvements : [];
   const crossView = Array.isArray(analysis.cross_view_observations) ? analysis.cross_view_observations : [];
 
-  const hasContent = observations.length > 0 || contraindications.length > 0 || strengths.length > 0 || crossView.length > 0;
+  const hasContent = observations.length > 0 || contraindications.length > 0 || strengths.length > 0 || improvements.length > 0 || crossView.length > 0;
   if (!hasContent) {
     return <EmptyState message="No clinical observations recorded for this session." />;
   }
@@ -397,101 +551,16 @@ function ClinicalTab({ clinical, analysis }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
 
-      {/* ── Pre-visit baseline strip ── */}
-      <div style={{
-        background: "var(--teal-subtle)", border: "1px solid var(--teal)30",
-        borderRadius: 10, padding: "12px 16px",
-        display: "flex", gap: 24, alignItems: "center", flexWrap: "wrap",
-      }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: "var(--teal)", textTransform: "uppercase", letterSpacing: "0.08em", flex: "0 0 auto" }}>
-          Pre-Visit Baseline
-        </div>
-        {[
-          { label: "Fitzpatrick", value: clinical.fitzpatrick_type ? `Type ${toRoman(clinical.fitzpatrick_type)}` : null, desc: FITZPATRICK_DESC[toRoman(clinical.fitzpatrick_type)] },
-          { label: "Glogau", value: clinical.glogau_class ? `Class ${clinical.glogau_class}` : null, desc: GLOGAU_DESC[clinical.glogau_class] || clinical.glogau_description },
-          { label: "Skin Age", value: analysis.skin_age ? `${analysis.skin_age}` : null, desc: "estimated" },
-        ].filter(r => r.value).map((r, i) => (
-          <div key={i} style={{ display: "flex", flexDirection: "column", gap: 1 }}>
-            <div style={{ fontSize: 10, color: "var(--text-muted)", fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em" }}>{r.label}</div>
-            <div style={{ fontSize: 14, fontWeight: 700, color: "var(--text-primary)" }}>{r.value}</div>
-            {r.desc && <div style={{ fontSize: 10.5, color: "var(--text-muted)" }}>{r.desc}</div>}
-          </div>
-        ))}
-      </div>
+      <ClinicalObservationsList clinical={observations} />
 
-      {/* ── Contraindication flags ── */}
-      {contraindications.length > 0 && (
-        <div style={{ background: "#FFF0EE", border: "1px solid var(--red)40", borderRadius: 10, padding: "12px 16px" }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: "var(--red)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>
-            ⚠ Contraindication Flags
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            {contraindications.map((c, i) => (
-              <div key={i} style={{ fontSize: 13, color: "#8B2020", lineHeight: 1.5 }}>
-                {typeof c === "string" ? `• ${c}` : `• ${c.flag || c.reason || JSON.stringify(c)}`}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ── Severity summary ── */}
-      {observations.length > 0 && (
-        <>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
-            {sevOrder.map(sev => {
-              const count = observations.filter(o => o.severity === sev).length;
-              const s = SEV_STYLE[sev] || SEV_STYLE.mild;
-              return (
-                <div key={sev} style={{ padding: "10px 14px", borderRadius: 8, background: s.bg, border: `1px solid ${s.fg}30`, textAlign: "center" }}>
-                  <div style={{ fontSize: 22, fontWeight: 800, color: s.fg, fontFamily: "var(--font-display)" }}>{count}</div>
-                  <div style={{ fontSize: 11, fontWeight: 600, color: s.fg, textTransform: "capitalize", letterSpacing: "0.05em" }}>{sev}</div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Observation cards */}
-          {sorted.map((obs, i) => {
-            const sev = obs.severity || "mild";
-            const s = SEV_STYLE[sev] || SEV_STYLE.mild;
-            const label = CATEGORY_LABELS[obs.category] || (obs.category || "Observation").replace(/_/g, " ");
-            const confidence = obs.confidence != null ? Math.round(obs.confidence * 100) : null;
-            return (
-              <div key={i} style={{
-                background: "var(--surface)", border: "1px solid var(--border)",
-                borderLeft: `4px solid ${s.fg}`, borderRadius: 8, padding: "14px 16px",
-              }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: obs.description ? 8 : 0 }}>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)", flex: 1, textTransform: "capitalize" }}>{label}</span>
-                  {obs.zone && (
-                    <span style={{ fontSize: 11, color: "var(--text-muted)", background: "var(--bg)", border: "1px solid var(--border)", borderRadius: 4, padding: "2px 7px" }}>
-                      {obs.zone}
-                    </span>
-                  )}
-                  <span style={{ fontSize: 11, fontWeight: 700, padding: "2px 8px", borderRadius: 4, background: s.bg, color: s.fg, textTransform: "capitalize" }}>
-                    {sev}
-                  </span>
-                </div>
-                {obs.description && (
-                  <p style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.7, margin: 0, marginBottom: confidence ? 10 : 0 }}>
-                    {obs.description}
-                  </p>
-                )}
-                {confidence != null && (
-                  <div>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10.5, color: "var(--text-muted)", marginBottom: 3 }}>
-                      <span>AI Confidence</span><span>{confidence}%</span>
-                    </div>
-                    <div style={{ height: 3, background: "var(--border)", borderRadius: 2 }}>
-                      <div style={{ width: `${confidence}%`, height: "100%", background: s.fg, borderRadius: 2 }} />
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </>
+      {onNavigateToIntake && (
+        <button type="button" onClick={onNavigateToIntake} style={{
+          alignSelf: "flex-start", background: "none", border: "none", padding: 0,
+          color: "var(--teal)", fontSize: 12, fontWeight: 600, cursor: "pointer",
+          fontFamily: "var(--font-body)",
+        }}>
+          View medical conditions & medication flags in Intake Data →
+        </button>
       )}
 
       {/* ── Strengths ── */}
@@ -522,21 +591,9 @@ function ClinicalTab({ clinical, analysis }) {
         </div>
       )}
 
-      {/* ── Cross-view notes ── */}
-      {crossView.length > 0 && (
-        <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderLeft: "4px solid var(--text-muted)", borderRadius: 10, padding: "12px 16px" }}>
-          <div style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 8 }}>
-            Recommend In-Person Assessment
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-            {crossView.map((s, i) => (
-              <div key={i} style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.5 }}>
-                {typeof s === "string" ? `• ${s}` : `• ${s.observation || s.note || JSON.stringify(s)}`}
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      <CrossViewObservations observations={crossView} />
+
+      <ContraindicationsDetail contraindications={contraindications} />
 
     </div>
   );
@@ -544,81 +601,120 @@ function ClinicalTab({ clinical, analysis }) {
 
 
 // ── Treatment Plan Tab ──
-function TreatmentTab({ analysis, concerns }) {
-  const recs = analysis.treatment_recommendations || [];
-  const contras = analysis.contraindications || [];
 
-  if (!recs.length && !contras.length && !concerns.length) {
+// TODO: analysis.in_clinic_recommendations / homecare_recommendations were consistently empty
+// in real sessions as of 2026-07 — confirm with backend whether they'll be populated going
+// forward. Until then, fall back to splitting the flat treatment_recommendations list using this
+// category-keyword heuristic. Revisit with a real "setting" field from the backend if it's wrong.
+const HOMECARE_CATEGORY_HINTS = ["homecare", "home_care", "home care", "skincare", "topical", "otc", "at_home", "at-home", "at home"];
+function isHomecareCategory(category) {
+  if (!category) return false;
+  const c = String(category).toLowerCase();
+  return HOMECARE_CATEGORY_HINTS.some(h => c.includes(h));
+}
+
+// TODO: naive substring match of treatment category against contraindication text — start simple,
+// revisit with a proper category/keyword taxonomy from backend if this proves too fuzzy.
+function hasContraindicationOverlap(category, contraindications) {
+  if (!category) return false;
+  const cat = String(category).toLowerCase();
+  return contraindications.some(c => {
+    const text = typeof c === "string" ? c : (c?.name || c?.flag || c?.reason || c?.message || "");
+    return text && String(text).toLowerCase().includes(cat);
+  });
+}
+
+function TreatmentCard({ rank, title, category, description, addresses_concern, notes, contraindicationFlag }) {
+  return (
+    <div style={{
+      padding: "14px 16px", borderRadius: 10,
+      background: "var(--surface)", border: "1px solid var(--border)",
+      display: "flex", flexDirection: "column", gap: 8,
+    }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <span style={{
+          width: 26, height: 26, borderRadius: "50%", flexShrink: 0,
+          display: "flex", alignItems: "center", justifyContent: "center",
+          background: "var(--teal-subtle)", color: "var(--teal)",
+          fontSize: 12, fontWeight: 800, fontFamily: "var(--font-mono)",
+        }}>{rank ?? "–"}</span>
+        <span style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", flex: 1 }}>{title}</span>
+        {contraindicationFlag && (
+          <span title="Possible contraindication on file for this category" style={{ fontSize: 15, color: "var(--red)", flexShrink: 0 }}>⚠</span>
+        )}
+      </div>
+      {(category || addresses_concern) && (
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {category && (
+            <span style={{ padding: "3px 9px", borderRadius: 4, fontSize: 11.5, background: "var(--teal-subtle)", color: "var(--teal)", border: "1px solid var(--teal)" }}>{category}</span>
+          )}
+          {addresses_concern && (
+            <span style={{ padding: "3px 9px", borderRadius: 4, fontSize: 11.5, background: "var(--bg)", color: "var(--text-secondary)", border: "1px solid var(--border)" }}>
+              {typeof addresses_concern === "string" ? `Addresses: ${addresses_concern}` : "Addresses your concern"}
+            </span>
+          )}
+        </div>
+      )}
+      {description && (
+        <p style={{ fontSize: 13, color: "var(--text-secondary)", lineHeight: 1.6, margin: 0 }}>{description}</p>
+      )}
+      {notes && (
+        <div style={{ fontSize: 12, color: "var(--text-muted)", fontStyle: "italic", lineHeight: 1.5 }}>{notes}</div>
+      )}
+    </div>
+  );
+}
+
+function TreatmentSection({ title, items, contraindications }) {
+  if (items.length === 0) return null;
+  return (
+    <SectionCard title={title}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {items.map((r, i) => (
+          <TreatmentCard
+            key={i}
+            rank={r.rank ?? i + 1}
+            title={r.title}
+            category={r.category}
+            description={r.description}
+            addresses_concern={r.addresses_concern}
+            notes={r.notes}
+            contraindicationFlag={hasContraindicationOverlap(r.category, contraindications)}
+          />
+        ))}
+      </div>
+    </SectionCard>
+  );
+}
+
+function TreatmentTab({ analysis, onNavigateToClinical }) {
+  const contras = Array.isArray(analysis.contraindications) ? analysis.contraindications : [];
+  const rawInClinic = Array.isArray(analysis.in_clinic_recommendations) ? analysis.in_clinic_recommendations : [];
+  const rawHomecare = Array.isArray(analysis.homecare_recommendations) ? analysis.homecare_recommendations : [];
+  const fallbackRecs = Array.isArray(analysis.treatment_recommendations) ? analysis.treatment_recommendations : [];
+
+  const inClinic = (rawInClinic.length > 0 ? rawInClinic : fallbackRecs.filter(r => !isHomecareCategory(r.category)))
+    .slice().sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
+  const homecare = (rawHomecare.length > 0 ? rawHomecare : fallbackRecs.filter(r => isHomecareCategory(r.category)))
+    .slice().sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
+
+  if (!inClinic.length && !homecare.length && !contras.length) {
     return <EmptyState message="No treatment recommendations available." />;
   }
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      {recs.length > 0 && (
-        <SectionCard title="Prioritized Recommendations">
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {recs.map((r, i) => {
-              const label = typeof r === "string" ? r : r.concern || r.treatment || r.recommendation || r.text || "Treatment";
-              const approaches = typeof r === "object" && Array.isArray(r.approaches) ? r.approaches : [];
-              const notes = typeof r === "object" ? r.notes : null;
-              return (
-                <div key={i} style={{
-                  padding: "12px 14px", borderRadius: 8,
-                  background: i % 2 === 0 ? "var(--bg)" : "var(--surface)",
-                  border: "1px solid var(--border)",
-                }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: approaches.length || notes ? 8 : 0 }}>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", fontFamily: "var(--font-mono)", flexShrink: 0 }}>#{i + 1}</span>
-                    <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)", flex: 1 }}>{label}</span>
-                    {r.priority && <PriorityBadge priority={r.priority} />}
-                  </div>
-                  {approaches.length > 0 && (
-                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: notes ? 6 : 0 }}>
-                      {approaches.map((a, j) => (
-                        <span key={j} style={{ padding: "3px 9px", borderRadius: 4, fontSize: 11.5, background: "var(--teal-subtle)", color: "var(--teal)", border: "1px solid var(--teal)" }}>{a}</span>
-                      ))}
-                    </div>
-                  )}
-                  {notes && <div style={{ fontSize: 11.5, color: "var(--text-muted)", fontStyle: "italic" }}>{notes}</div>}
-                </div>
-              );
-            })}
-          </div>
-        </SectionCard>
-      )}
+      <TreatmentSection title="In-Clinic Recommendations" items={inClinic} contraindications={contras} />
+      <TreatmentSection title="Homecare Recommendations" items={homecare} contraindications={contras} />
 
-      {contras.length > 0 && (
-        <SectionCard title="⚠️ Contraindications">
-          <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {contras.map((c, i) => {
-              const name = typeof c === "string" ? c : c.name || "Contraindication";
-              const blocks = typeof c === "object" && Array.isArray(c.blocks) ? c.blocks : [];
-              const message = typeof c === "object" ? c.message : null;
-              const severity = typeof c === "object" ? c.severity : null;
-              const isAbsolute = severity === "ABSOLUTE";
-              return (
-                <div key={i} style={{
-                  padding: "12px 14px", borderRadius: 8,
-                  background: isAbsolute ? "var(--red-subtle)" : "var(--amber-subtle)",
-                  border: `1px solid ${isAbsolute ? "var(--red)" : "var(--amber)"}`,
-                }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: blocks.length || message ? 6 : 0 }}>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: isAbsolute ? "var(--red)" : "var(--amber)", flex: 1 }}>{name}</span>
-                    {severity && <span style={{ fontSize: 10.5, fontWeight: 700, padding: "2px 7px", borderRadius: 4, background: isAbsolute ? "var(--red)" : "var(--amber)", color: "white" }}>{severity}</span>}
-                  </div>
-                  {blocks.length > 0 && (
-                    <div style={{ display: "flex", gap: 5, flexWrap: "wrap", marginBottom: message ? 6 : 0 }}>
-                      {blocks.map((b, j) => (
-                        <span key={j} style={{ padding: "2px 8px", borderRadius: 4, fontSize: 11.5, background: "white", border: `1px solid ${isAbsolute ? "var(--red)" : "var(--amber)"}`, color: isAbsolute ? "var(--red)" : "var(--amber)" }}>No {b}</span>
-                      ))}
-                    </div>
-                  )}
-                  {message && <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.5 }}>{message}</div>}
-                </div>
-              );
-            })}
-          </div>
-        </SectionCard>
+      {contras.length > 0 && onNavigateToClinical && (
+        <button type="button" onClick={onNavigateToClinical} style={{
+          alignSelf: "flex-start", background: "none", border: "none", padding: 0,
+          color: "var(--teal)", fontSize: 12, fontWeight: 600, cursor: "pointer",
+          fontFamily: "var(--font-body)",
+        }}>
+          ⚠ View full contraindication details in Clinical Intel →
+        </button>
       )}
 
     </div>
@@ -846,17 +942,6 @@ function ConcernCard({ concern: c }) {
   );
 }
 
-function PriorityBadge({ priority }) {
-  const colors = { high: ["var(--red-subtle)", "var(--red)"], medium: ["var(--amber-subtle)", "var(--amber)"], low: ["var(--green-subtle)", "var(--green)"] };
-  const [bg, fg] = colors[priority] || ["var(--bg)", "var(--text-muted)"];
-  return (
-    <span style={{ padding: "3px 9px", borderRadius: 5, fontSize: 11, fontWeight: 700, background: bg, color: fg, textTransform: "capitalize", whiteSpace: "nowrap" }}>
-      {priority}
-    </span>
-  );
-}
-
-
 function FlagGrid({ data }) {
   if (!data) return null;
   const active = Object.entries(data).filter(([_, v]) => v);
@@ -951,6 +1036,18 @@ const GLOGAU_DESC = {
   "III": "Wrinkles at rest — advanced",
   "IV": "Only wrinkles — severe",
 };
+
+// analysis.fitzpatrick_type / glogau_class are the source of truth; patient.fitzpatrick /
+// patient.glogau are used only when the analysis hasn't populated its own classification yet.
+function getFitzpatrick(analysis, patient) {
+  const type = analysis.fitzpatrick_type ?? patient.fitzpatrick ?? null;
+  const roman = toRoman(type);
+  return { type, description: analysis.fitzpatrick_description || FITZPATRICK_DESC[roman] || "" };
+}
+function getGlogau(analysis, patient) {
+  const cls = analysis.glogau_class ?? patient.glogau ?? null;
+  return { class: cls, description: analysis.glogau_description || GLOGAU_DESC[cls] || "" };
+}
 
 function formatDateTime(iso) {
   if (!iso) return "—";
