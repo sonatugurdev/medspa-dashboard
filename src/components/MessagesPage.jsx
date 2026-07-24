@@ -749,6 +749,8 @@ function applyTemplateVars(text, contact) {
 
 function ContextPanel({ contact, client, onContactUpdated, onUnauth }) {
   const [patientContext, setPatientContext] = useState(null);
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState({ first_name: "", last_name: "" });
 
   useEffect(() => {
     if (contact.contact_type === "patient" && contact.patient_id) {
@@ -761,9 +763,29 @@ function ContextPanel({ contact, client, onContactUpdated, onUnauth }) {
     }
   }, [contact.id]);
 
+  useEffect(() => {
+    setEditingName(false);
+    setNameDraft({ first_name: contact.first_name || "", last_name: contact.last_name || "" });
+  }, [contact.id]);
+
   const updateStage = async (newStage) => {
     try {
       const updated = await client.patch(`/api/dashboard/messages/contacts/${contact.id}`, { stage: newStage });
+      onContactUpdated(updated);
+    } catch (e) {
+      if (e.message === "UNAUTHORIZED") onUnauth();
+    }
+  };
+
+  const saveName = async () => {
+    setEditingName(false);
+    const trimmed = {
+      first_name: nameDraft.first_name.trim(),
+      last_name: nameDraft.last_name.trim(),
+    };
+    if (trimmed.first_name === (contact.first_name || "") && trimmed.last_name === (contact.last_name || "")) return;
+    try {
+      const updated = await client.patch(`/api/dashboard/messages/contacts/${contact.id}`, trimmed);
       onContactUpdated(updated);
     } catch (e) {
       if (e.message === "UNAUTHORIZED") onUnauth();
@@ -780,9 +802,46 @@ function ContextPanel({ contact, client, onContactUpdated, onUnauth }) {
         letterSpacing: "0.08em", color: "var(--text-muted)", marginBottom: 8,
       }}>{isPatient ? "Patient" : "Lead"}</div>
 
-      <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", fontFamily: "var(--font-display)", marginBottom: 14 }}>
-        {`${contact.first_name || ""} ${contact.last_name || ""}`.trim() || "Unknown"}
-      </div>
+      {editingName ? (
+        <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
+          <input
+            autoFocus
+            value={nameDraft.first_name}
+            onChange={e => setNameDraft(d => ({ ...d, first_name: e.target.value }))}
+            onBlur={saveName}
+            onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setEditingName(false); }}
+            placeholder="First name"
+            style={{
+              width: "50%", padding: "5px 8px", borderRadius: 6, fontSize: 14, fontWeight: 700,
+              border: "1px solid var(--teal)", background: "var(--bg)",
+              color: "var(--text-primary)", fontFamily: "var(--font-display)", outline: "none",
+            }}
+          />
+          <input
+            value={nameDraft.last_name}
+            onChange={e => setNameDraft(d => ({ ...d, last_name: e.target.value }))}
+            onBlur={saveName}
+            onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setEditingName(false); }}
+            placeholder="Last name"
+            style={{
+              width: "50%", padding: "5px 8px", borderRadius: 6, fontSize: 14, fontWeight: 700,
+              border: "1px solid var(--teal)", background: "var(--bg)",
+              color: "var(--text-primary)", fontFamily: "var(--font-display)", outline: "none",
+            }}
+          />
+        </div>
+      ) : (
+        <div
+          onClick={() => setEditingName(true)}
+          title="Click to edit name"
+          style={{
+            fontSize: 15, fontWeight: 700, color: "var(--text-primary)",
+            fontFamily: "var(--font-display)", marginBottom: 14, cursor: "pointer",
+          }}
+        >
+          {`${contact.first_name || ""} ${contact.last_name || ""}`.trim() || "Unknown"}
+        </div>
+      )}
 
       <InfoRow label="Phone" value={contact.phone || "—"} />
       <InfoRow label="Email" value={contact.email || "—"} />
