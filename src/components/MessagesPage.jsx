@@ -74,10 +74,11 @@ export default function MessagesPage({ onUnauth }) {
     return () => clearInterval(id);
   }, [loadConversations]);
 
-  // Fetch one conversation's detail
-  const loadDetail = useCallback(async (conversationId) => {
+  // Fetch one conversation's detail. `quiet` skips the loading spinner and
+  // error banner — used for the background poll so it doesn't flicker the UI.
+  const loadDetail = useCallback(async (conversationId, { quiet = false } = {}) => {
     if (!conversationId) return;
-    setLoadingDetail(true);
+    if (!quiet) setLoadingDetail(true);
     try {
       const data = await client.get(`/api/dashboard/messages/conversations/${conversationId}`);
       setDetail(data);
@@ -90,14 +91,22 @@ export default function MessagesPage({ onUnauth }) {
       }
     } catch (e) {
       if (e.message === "UNAUTHORIZED") onUnauth();
-      else setError("Failed to load conversation");
+      else if (!quiet) setError("Failed to load conversation");
     }
-    setLoadingDetail(false);
+    if (!quiet) setLoadingDetail(false);
   }, [token]);
 
   useEffect(() => {
     if (selectedId) loadDetail(selectedId);
     else setDetail(null);
+  }, [selectedId, loadDetail]);
+
+  // Poll the open thread so message statuses (queued → sent/failed) and new
+  // inbound replies show up without needing a manual refresh.
+  useEffect(() => {
+    if (!selectedId) return;
+    const id = setInterval(() => loadDetail(selectedId, { quiet: true }), 8000);
+    return () => clearInterval(id);
   }, [selectedId, loadDetail]);
 
   const handleSent = (newMessage) => {
