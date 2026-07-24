@@ -55,7 +55,7 @@ function Input({ value, onChange, placeholder, type = "text", disabled }) {
   );
 }
 
-function Select({ value, onChange, options }) {
+function Select({ value, onChange, options, disabled }) {
   const [focused, setFocused] = useState(false);
   return (
     <select
@@ -63,10 +63,12 @@ function Select({ value, onChange, options }) {
       onChange={e => onChange(e.target.value)}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
+      disabled={disabled}
       style={{
         ...inputStyle,
         borderColor: focused ? "var(--teal)" : "var(--border)",
-        cursor: "pointer",
+        cursor: disabled ? "not-allowed" : "pointer",
+        opacity: disabled ? 0.6 : 1,
         appearance: "none",
         backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%236B7280' d='M6 8L1 3h10z'/%3E%3C/svg%3E")`,
         backgroundRepeat: "no-repeat",
@@ -426,6 +428,313 @@ function PractitionersTab({ settings, onSettingsUpdate, client, onUnauth }) {
   );
 }
 
+// ── Templates Tab ───────────────────────────────────────────────
+
+const TEMPLATE_CATEGORIES = [
+  { value: "lead", label: "Lead" },
+  { value: "patient", label: "Patient" },
+];
+
+const TEMPLATE_CHANNELS = [
+  { value: "sms", label: "SMS" },
+  { value: "email", label: "Email" },
+  { value: "both", label: "SMS + Email" },
+];
+
+const LEAD_STAGE_TAGS = [
+  { value: "nurturing", label: "Nurturing" },
+  { value: "consult_requested", label: "Consult Requested" },
+  { value: "consult_booked", label: "Consult Booked" },
+  { value: "converted", label: "Converted" },
+];
+const PATIENT_STAGE_TAGS = [
+  { value: "active", label: "Active" },
+  { value: "follow_up", label: "Follow-up" },
+  { value: "retention", label: "Retention" },
+  { value: "dormant", label: "Dormant" },
+];
+
+function emptyTemplateForm() {
+  return { name: "", category: "lead", stage_tags: [], channel: "sms", body: "", subject: "" };
+}
+
+function TemplateForm({ initial, onSave, onCancel, saving }) {
+  const isEdit = !!initial;
+  const [form, setForm] = useState(initial ? {
+    name: initial.name,
+    category: initial.category,
+    stage_tags: initial.stage_tags || [],
+    channel: initial.channel,
+    body: initial.body,
+    subject: initial.subject || "",
+  } : emptyTemplateForm());
+  const [error, setError] = useState(null);
+
+  const set = (field) => (val) => setForm(f => ({
+    ...f,
+    [field]: val,
+    // Stage tags are category-specific — clear them if category changes.
+    ...(field === "category" ? { stage_tags: [] } : {}),
+  }));
+
+  const stageOptions = form.category === "lead" ? LEAD_STAGE_TAGS : PATIENT_STAGE_TAGS;
+  const showSubject = form.channel === "email" || form.channel === "both";
+
+  const toggleStage = (value) => {
+    setForm(f => ({
+      ...f,
+      stage_tags: f.stage_tags.includes(value)
+        ? f.stage_tags.filter(s => s !== value)
+        : [...f.stage_tags, value],
+    }));
+  };
+
+  const handleSubmit = () => {
+    if (!form.name.trim() || !form.body.trim()) {
+      setError("Name and message body are required.");
+      return;
+    }
+    setError(null);
+    const payload = isEdit
+      ? { name: form.name, stage_tags: form.stage_tags, channel: form.channel, body: form.body, subject: form.subject || null }
+      : { ...form, subject: form.subject || null };
+    onSave(payload);
+  };
+
+  return (
+    <Card>
+      <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)", marginBottom: 16 }}>
+        {isEdit ? "Edit Template" : "New Template"}
+      </div>
+      <ErrorBanner message={error} />
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0 16px" }}>
+        <Field label="Template Name">
+          <Input value={form.name} onChange={set("name")} placeholder="Re-engagement offer" />
+        </Field>
+        <Field label="Category" hint={isEdit ? "Category can't be changed after creation." : undefined}>
+          <Select value={form.category} onChange={set("category")} options={TEMPLATE_CATEGORIES} disabled={isEdit} />
+        </Field>
+        <Field label="Channel">
+          <Select value={form.channel} onChange={set("channel")} options={TEMPLATE_CHANNELS} />
+        </Field>
+        {showSubject && (
+          <Field label="Email Subject">
+            <Input value={form.subject} onChange={set("subject")} placeholder="A quick note from our team" />
+          </Field>
+        )}
+      </div>
+      <Field label="Stages" hint="Suggested to staff when a contact is in one of these stages.">
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+          {stageOptions.map(s => {
+            const active = form.stage_tags.includes(s.value);
+            return (
+              <button
+                key={s.value}
+                type="button"
+                onClick={() => toggleStage(s.value)}
+                style={{
+                  padding: "6px 12px", borderRadius: 6, fontSize: 12, fontWeight: 500,
+                  border: active ? "1px solid var(--teal)" : "1px solid var(--border)",
+                  background: active ? "var(--teal-subtle)" : "var(--bg)",
+                  color: active ? "var(--teal)" : "var(--text-secondary)",
+                  cursor: "pointer", fontFamily: "var(--font-body)",
+                }}
+              >
+                {s.label}
+              </button>
+            );
+          })}
+        </div>
+      </Field>
+      <Field label="Message Body">
+        <textarea
+          value={form.body}
+          onChange={e => set("body")(e.target.value)}
+          placeholder="Hi {{first_name}}, ..."
+          rows={4}
+          style={{ ...inputStyle, resize: "vertical", fontFamily: "var(--font-body)" }}
+        />
+      </Field>
+      <div style={{ display: "flex", gap: 10, marginTop: 4 }}>
+        <SaveButton onClick={handleSubmit} saving={saving} saved={false} label={isEdit ? "Save Changes" : "Add Template"} />
+        <button
+          onClick={onCancel}
+          style={{
+            padding: "9px 16px", borderRadius: 7, fontSize: 13, fontWeight: 500,
+            border: "1px solid var(--border)", background: "var(--bg)",
+            color: "var(--text-secondary)", cursor: "pointer", fontFamily: "var(--font-body)",
+          }}
+        >
+          Cancel
+        </button>
+      </div>
+    </Card>
+  );
+}
+
+function TemplateRow({ template, onEdit, onArchive }) {
+  return (
+    <div style={{
+      display: "flex", alignItems: "flex-start", gap: 16,
+      padding: "14px 0", borderBottom: "1px solid var(--border)",
+    }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+          <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>{template.name}</span>
+          <span style={{
+            fontSize: 10.5, fontWeight: 600, padding: "2px 7px", borderRadius: 5,
+            background: "var(--bg)", border: "1px solid var(--border)",
+            color: "var(--text-secondary)", textTransform: "capitalize",
+          }}>
+            {template.category}
+          </span>
+          <span style={{
+            fontSize: 10.5, fontWeight: 600, padding: "2px 7px", borderRadius: 5,
+            background: "var(--bg)", border: "1px solid var(--border)",
+            color: "var(--text-secondary)", textTransform: "uppercase",
+          }}>
+            {template.channel}
+          </span>
+        </div>
+        {template.stage_tags?.length > 0 && (
+          <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 4 }}>
+            {template.stage_tags.map(s => s.replace(/_/g, " ")).join(" · ")}
+          </div>
+        )}
+        <div style={{
+          fontSize: 12.5, color: "var(--text-muted)",
+          overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+        }}>
+          {template.body}
+        </div>
+      </div>
+      <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+        <button
+          onClick={() => onEdit(template)}
+          style={{
+            padding: "5px 12px", borderRadius: 6, fontSize: 12, fontWeight: 500,
+            border: "1px solid var(--border)", background: "var(--bg)",
+            color: "var(--text-secondary)", cursor: "pointer", fontFamily: "var(--font-body)",
+          }}
+        >
+          Edit
+        </button>
+        <button
+          onClick={() => onArchive(template)}
+          style={{
+            padding: "5px 12px", borderRadius: 6, fontSize: 12, fontWeight: 500,
+            border: "1px solid var(--border)", background: "var(--bg)",
+            color: "var(--red)", cursor: "pointer", fontFamily: "var(--font-body)",
+          }}
+        >
+          Archive
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function TemplatesTab({ client, onUnauth }) {
+  const [templates, setTemplates] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await client.get(`/api/dashboard/messages/templates`);
+      setTemplates(data || []);
+      setError(null);
+    } catch (e) {
+      if (e.message === "UNAUTHORIZED") onUnauth();
+      else setError("Failed to load templates.");
+    }
+    setLoading(false);
+  }, [client]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const handleSave = async (payload) => {
+    setSaving(true);
+    try {
+      if (editing) {
+        const updated = await client.patch(`/api/dashboard/messages/templates/${editing.id}`, payload);
+        setTemplates(prev => prev.map(t => t.id === updated.id ? updated : t));
+      } else {
+        const created = await client.post(`/api/dashboard/messages/templates`, payload);
+        setTemplates(prev => [...prev, created]);
+      }
+      setShowForm(false);
+      setEditing(null);
+    } catch (e) {
+      if (e.message === "UNAUTHORIZED") onUnauth();
+      else setError("Failed to save template.");
+    }
+    setSaving(false);
+  };
+
+  const handleArchive = async (template) => {
+    if (!window.confirm(`Archive "${template.name}"? It will no longer be suggested in Messages.`)) return;
+    try {
+      await client.delete(`/api/dashboard/messages/templates/${template.id}`);
+      setTemplates(prev => prev.filter(t => t.id !== template.id));
+    } catch (e) {
+      if (e.message === "UNAUTHORIZED") onUnauth();
+      else setError("Failed to archive template.");
+    }
+  };
+
+  return (
+    <div style={{ maxWidth: 720 }}>
+      <SectionHeader title="Templates" subtitle="Canned replies staff can insert from the Messages inbox, filtered by contact stage." />
+      <ErrorBanner message={error} />
+      <Card style={{ marginBottom: 16 }}>
+        {loading ? (
+          <div style={{ fontSize: 13, color: "var(--text-muted)", padding: "8px 0" }}>Loading…</div>
+        ) : templates.length === 0 ? (
+          <div style={{ fontSize: 13, color: "var(--text-muted)", padding: "8px 0" }}>
+            No templates yet.
+          </div>
+        ) : (
+          <div>
+            {templates.map(t => (
+              <TemplateRow
+                key={t.id}
+                template={t}
+                onEdit={(tpl) => { setEditing(tpl); setShowForm(true); }}
+                onArchive={handleArchive}
+              />
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {!showForm ? (
+        <button
+          onClick={() => { setEditing(null); setShowForm(true); }}
+          style={{
+            padding: "9px 18px", borderRadius: 7, fontSize: 13, fontWeight: 600,
+            border: "1px solid var(--teal)", background: "var(--teal-subtle)",
+            color: "var(--teal)", cursor: "pointer", fontFamily: "var(--font-body)",
+          }}
+        >
+          + Add Template
+        </button>
+      ) : (
+        <TemplateForm
+          initial={editing}
+          saving={saving}
+          onSave={handleSave}
+          onCancel={() => { setShowForm(false); setEditing(null); }}
+        />
+      )}
+    </div>
+  );
+}
+
 // ── Analysis Settings Tab ──────────────────────────────────────
 
 function AnalysisSettingsTab({ settings, onSaved, client, onUnauth }) {
@@ -548,6 +857,7 @@ function AnalysisSettingsTab({ settings, onSaved, client, onUnauth }) {
 const TABS = [
   { id: "profile", label: "Practice Profile" },
   { id: "practitioners", label: "Practitioners" },
+  { id: "templates", label: "Templates" },
   { id: "analysis", label: "Analysis Settings" },
 ];
 
@@ -652,6 +962,12 @@ export default function SettingsPage({ onUnauth }) {
         <PractitionersTab
           settings={settings}
           onSettingsUpdate={setSettings}
+          client={client}
+          onUnauth={handleUnauth}
+        />
+      )}
+      {activeTab === "templates" && (
+        <TemplatesTab
           client={client}
           onUnauth={handleUnauth}
         />

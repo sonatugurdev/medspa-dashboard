@@ -767,6 +767,8 @@ export default function IntegrationsPage({ onUnauth }) {
   const { token, logout } = useAuth();
   const client = apiClient(token);
   const [activeTab, setActiveTab] = useState("apikeys");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [advancedHover, setAdvancedHover] = useState(false);
 
   const handleUnauth = useCallback(() => {
     logout();
@@ -789,36 +791,73 @@ export default function IntegrationsPage({ onUnauth }) {
       {/* Keragon / Zapier cards */}
       <ConnectSection />
 
-      {/* Tab nav */}
-      <div style={{
-        display: "flex", gap: 2, borderBottom: "1px solid var(--border)",
-        marginBottom: 28,
-      }}>
-        {TABS.map(tab => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            style={{
-              padding: "9px 16px",
-              fontSize: 13, fontWeight: activeTab === tab.id ? 600 : 400,
-              color: activeTab === tab.id ? "var(--teal)" : "var(--text-muted)",
-              background: "none", border: "none",
-              borderBottom: activeTab === tab.id ? "2px solid var(--teal)" : "2px solid transparent",
-              cursor: "pointer", fontFamily: "var(--font-body)",
-              marginBottom: -1, transition: "all 0.12s",
-            }}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      {/* Advanced: raw API keys & webhooks — needed for Zapier (no dedicated connector) and direct API access */}
+      <button
+        onClick={() => setAdvancedOpen(o => !o)}
+        onMouseEnter={() => setAdvancedHover(true)}
+        onMouseLeave={() => setAdvancedHover(false)}
+        style={{
+          display: "flex", alignItems: "center", gap: 8,
+          cursor: "pointer", width: "100%", textAlign: "left",
+          padding: "12px 14px", fontSize: 13, fontWeight: 600,
+          color: advancedOpen || advancedHover ? "var(--teal)" : "var(--text-secondary)",
+          fontFamily: "var(--font-body)",
+          background: advancedHover ? "var(--teal-subtle)" : "var(--surface)",
+          border: `1px solid ${advancedOpen || advancedHover ? "var(--teal)" : "var(--border)"}`,
+          borderRadius: advancedOpen ? "8px 8px 0 0" : 8,
+          marginTop: 24,
+          transition: "background 0.12s, border-color 0.12s, color 0.12s",
+        }}
+      >
+        <span style={{
+          display: "inline-block", fontSize: 11, transition: "transform 0.15s",
+          transform: advancedOpen ? "rotate(90deg)" : "rotate(0deg)",
+        }}>
+          ▸
+        </span>
+        {advancedOpen ? "Hide advanced settings" : "Advanced: API Keys & Webhooks"}
+        <span style={{ fontWeight: 400, color: "var(--text-muted)" }}>
+          — for Zapier or direct API access
+        </span>
+      </button>
 
-      {/* Tab content */}
-      {activeTab === "apikeys" && (
-        <ApiKeysTab client={client} onUnauth={handleUnauth} />
-      )}
-      {activeTab === "webhooks" && (
-        <WebhooksTab client={client} onUnauth={handleUnauth} />
+      {advancedOpen && (
+        <div style={{
+          border: "1px solid var(--teal)", borderTop: "none",
+          borderRadius: "0 0 8px 8px", padding: "20px 14px 4px",
+        }}>
+          {/* Tab nav */}
+          <div style={{
+            display: "flex", gap: 2, borderBottom: "1px solid var(--border)",
+            marginBottom: 28,
+          }}>
+            {TABS.map(tab => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                style={{
+                  padding: "9px 16px",
+                  fontSize: 13, fontWeight: activeTab === tab.id ? 600 : 400,
+                  color: activeTab === tab.id ? "var(--teal)" : "var(--text-muted)",
+                  background: "none", border: "none",
+                  borderBottom: activeTab === tab.id ? "2px solid var(--teal)" : "2px solid transparent",
+                  cursor: "pointer", fontFamily: "var(--font-body)",
+                  marginBottom: -1, transition: "all 0.12s",
+                }}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Tab content */}
+          {activeTab === "apikeys" && (
+            <ApiKeysTab client={client} onUnauth={handleUnauth} />
+          )}
+          {activeTab === "webhooks" && (
+            <WebhooksTab client={client} onUnauth={handleUnauth} />
+          )}
+        </div>
       )}
 
     </div>
