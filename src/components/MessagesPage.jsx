@@ -14,7 +14,13 @@ import { useAuth, apiClient } from "../lib/auth";
 //   <NavItem icon={<MessagesIcon />} label="Messages" active={screen === "messages"}
 //            onClick={() => { setScreen("messages"); ... }} badge={...} />
 //   ...
-//   {screen === "messages" && <MessagesPage onUnauth={() => { logout(); onUnauth(); }} />}
+//   {screen === "messages" && (
+//     <MessagesPage
+//       onUnauth={() => { logout(); onUnauth(); }}
+//       initialPatientToOpen={pendingMessageContact}
+//       onInitialPatientHandled={() => setPendingMessageContact(null)}
+//     />
+//   )}
 
 const FILTERS = [
   { id: "all", label: "All" },
@@ -37,7 +43,7 @@ const PATIENT_STAGES = [
   { value: "dormant", label: "Dormant" },
 ];
 
-export default function MessagesPage({ onUnauth }) {
+export default function MessagesPage({ onUnauth, initialPatientToOpen, onInitialPatientHandled }) {
   const { token } = useAuth();
   const client = apiClient(token);
 
@@ -67,6 +73,17 @@ export default function MessagesPage({ onUnauth }) {
   }, [filter, search, token]);
 
   useEffect(() => { loadConversations(); }, [loadConversations]);
+
+  // Coming from "Message" on a contact elsewhere in the app — jump straight to their thread.
+  useEffect(() => {
+    if (!initialPatientToOpen || loadingList) return;
+    const match = conversations.find(c =>
+      c.contact.patient_id === initialPatientToOpen.id ||
+      (initialPatientToOpen.email && c.contact.email === initialPatientToOpen.email)
+    );
+    if (match) setSelectedId(match.id);
+    onInitialPatientHandled?.();
+  }, [initialPatientToOpen, conversations, loadingList, onInitialPatientHandled]);
 
   // Poll for new messages every 8s while open (cheap real-time substitute)
   useEffect(() => {

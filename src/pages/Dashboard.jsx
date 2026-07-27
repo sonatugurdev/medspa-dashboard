@@ -24,6 +24,7 @@ export default function Dashboard({ onUnauth }) {
   const [loadingSession, setLoadingSession] = useState(false);
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
+  const [pendingMessageContact, setPendingMessageContact] = useState(null);
 
   const fetchPatients = useCallback(async () => {
     setLoadingPatients(true);
@@ -57,6 +58,13 @@ export default function Dashboard({ onUnauth }) {
     setSelectedSession(null);
     setSessionDetail(null);
     setScreen("patient");
+  };
+
+  const handleMessagePatient = (patient) => {
+    setPendingMessageContact(patient);
+    setSelectedPatient(null);
+    setSelectedSession(null);
+    setScreen("messages");
   };
 
   const handleSelectSession = (session) => {
@@ -116,17 +124,17 @@ export default function Dashboard({ onUnauth }) {
         {/* Nav */}
         <nav style={{ padding: "12px 10px", flex: 1, overflowY: "auto" }}>
           <SideNavSection label="Practice">
-            <NavItem icon={<HomeIcon />} label="Overview" active={screen === "overview"} onClick={() => { setScreen("overview"); setSelectedPatient(null); setSelectedSession(null); }} />
-            <NavItem icon={<PatientsIcon />} label="Patients" active={["patients", "patient", "session"].includes(screen)} onClick={() => { setScreen("patients"); setSelectedPatient(null); setSelectedSession(null); }} badge={patients.length || null} />
+            <NavItem icon={<HomeIcon />} label="Home" active={screen === "overview"} onClick={() => { setScreen("overview"); setSelectedPatient(null); setSelectedSession(null); }} />
+            <NavItem icon={<PatientsIcon />} label="Glowa Contacts" active={["patients", "patient", "session"].includes(screen)} onClick={() => { setScreen("patients"); setSelectedPatient(null); setSelectedSession(null); }} badge={patients.length || null} />
             <NavItem
               icon={<MessagesIcon />}
               label="Messages"
               active={screen === "messages"}
               onClick={() => { setScreen("messages"); setSelectedPatient(null); setSelectedSession(null); }}
             />
-            <NavItem icon={<ProgressIcon />} label="Progress" active={screen === "progress"} onClick={() => { setScreen("progress"); setSelectedPatient(null); setSelectedSession(null); }} />
-            <NavItem icon={<SettingsIcon />} label="Settings" active={screen === "settings"} onClick={() => { setScreen("settings"); setSelectedPatient(null); setSelectedSession(null); }} />
             <NavItem icon={<IntegrationsIcon />} label="Integrations" active={screen === "integrations"} onClick={() => { setScreen("integrations"); setSelectedPatient(null); setSelectedSession(null); }} />
+            <NavItem icon={<ProgressIcon />} label="Patient Progress" active={screen === "progress"} onClick={() => { setScreen("progress"); setSelectedPatient(null); setSelectedSession(null); }} />
+            <NavItem icon={<SettingsIcon />} label="Glowa Settings" active={screen === "settings"} onClick={() => { setScreen("settings"); setSelectedPatient(null); setSelectedSession(null); }} />
           </SideNavSection>
 
           <SideNavSection label="Grow">
@@ -228,6 +236,7 @@ export default function Dashboard({ onUnauth }) {
               patients={patients}
               loading={loadingPatients}
               onSelectPatient={handleSelectPatient}
+              onMessagePatient={handleMessagePatient}
               search={search}
               onSearchChange={setSearch}
             />
@@ -249,7 +258,11 @@ export default function Dashboard({ onUnauth }) {
             />
           )}
           {screen === "messages" && (
-            <MessagesPage onUnauth={() => { logout(); onUnauth(); }} />
+            <MessagesPage
+              onUnauth={() => { logout(); onUnauth(); }}
+              initialPatientToOpen={pendingMessageContact}
+              onInitialPatientHandled={() => setPendingMessageContact(null)}
+            />
           )}
           {screen === "progress" && (
             <ProgressPage />
@@ -321,14 +334,14 @@ function NavItem({ icon, label, active, onClick, badge, indent, isNew }) {
 }
 
 function Breadcrumb({ screen, patient, session }) {
-  const parts = screen === "overview" ? ["Overview"]
-    : screen === "settings" ? ["Settings"]
-      : screen === "progress" ? ["Progress"]
+  const parts = screen === "overview" ? ["Home"]
+    : screen === "settings" ? ["Glowa Settings"]
+      : screen === "progress" ? ["Patient Progress"]
         : screen === "integrations" ? ["Integrations"]
           : screen === "messages" ? ["Messages"]
             : screen === "academy" ? ["Grow", "Glowa Academy"]
               : screen === "marketing" ? ["Grow", "Glowa Marketing"]
-                : ["Patients"];
+                : ["Glowa Contacts"];
   if (patient && !["settings", "progress", "integrations", "overview", "academy", "marketing"].includes(screen)) parts.push(patient.name);
   if (session && screen === "session") parts.push(`Scan · ${formatDate(session.created_at)}`);
   return (

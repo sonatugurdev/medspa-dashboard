@@ -19,7 +19,7 @@ function scoreStars(score) {
   return Math.round((score / 10) * 5);
 }
 
-export default function PatientsPage({ patients, loading, onSelectPatient, search, onSearchChange }) {
+export default function PatientsPage({ patients, loading, onSelectPatient, onMessagePatient, search, onSearchChange }) {
   const [sortBy, setSortBy] = useState("recent");
   const [filterStatus, setFilterStatus] = useState("all");
 
@@ -154,7 +154,7 @@ export default function PatientsPage({ patients, loading, onSelectPatient, searc
             <div style={{ fontSize: 12.5, color: "var(--text-muted)" }}>{search ? `No results for "${search}"` : "Try a different filter"}</div>
           </div>
         ) : filtered.map((p, i) => (
-          <PatientRow key={p.id} patient={p} even={i % 2 === 0} onClick={() => onSelectPatient(p)} isLast={i === filtered.length - 1} />
+          <PatientRow key={p.id} patient={p} even={i % 2 === 0} onClick={() => onSelectPatient(p)} onMessage={() => onMessagePatient(p)} isLast={i === filtered.length - 1} />
         ))}
       </div>
 
@@ -167,7 +167,7 @@ export default function PatientsPage({ patients, loading, onSelectPatient, searc
   );
 }
 
-function PatientRow({ patient: p, even, onClick, isLast }) {
+function PatientRow({ patient: p, even, onClick, onMessage, isLast }) {
   const status = getStatus(p);
   const sc = STATUS_CONFIG[status];
   const stars = scoreStars(p.latest_score);
@@ -256,11 +256,11 @@ function PatientRow({ patient: p, even, onClick, isLast }) {
 
       {/* Actions */}
       <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
-        <button onClick={onClick} style={{
+        <button onClick={e => { e.stopPropagation(); onMessage(); }} style={{
           padding: "4px 9px", borderRadius: 6, fontSize: 11.5, fontWeight: 600,
           border: "1px solid var(--border)", background: "var(--surface)",
           color: "var(--text-secondary)", cursor: "pointer", fontFamily: "var(--font-body)",
-        }}>View</button>
+        }}>Message</button>
       </div>
     </div>
   );
