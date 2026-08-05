@@ -188,32 +188,27 @@ function ConnectSection() {
           <span style={{
             display: "inline-flex", alignItems: "center",
             fontSize: 10, fontWeight: 600, padding: "3px 8px", borderRadius: 5,
-            background: "rgba(245, 158, 11, 0.1)", color: "#D97706",
-            border: "1px solid #D97706",
+            background: "var(--bg)", color: "var(--text-muted)",
+            border: "1px solid var(--border)",
             marginBottom: 14,
           }}>
-            Non-PHI workflows only
+            Coming soon
           </span>
-          <ol style={{ paddingLeft: 16, margin: "0 0 16px", fontSize: 12, color: "var(--text-secondary)", lineHeight: 2 }}>
-            <li>Generate an API key below</li>
-            <li>Go to Zapier and find your platform</li>
-            <li>Paste the API key when prompted</li>
-            <li>Choose a template or build your workflow</li>
-          </ol>
-          <a
-            href="https://zapier.com/apps"
-            target="_blank"
-            rel="noreferrer"
+          <div style={{ fontSize: 12, color: "var(--text-secondary)", lineHeight: 1.6, marginBottom: 16 }}>
+            We're building a direct Zapier connector. In the meantime, reach out if you'd like early access.
+          </div>
+          <span
             style={{
               display: "inline-block",
               padding: "8px 16px", borderRadius: 7, fontSize: 13, fontWeight: 600,
-              background: "var(--bg)", color: "var(--text-secondary)",
+              background: "var(--bg)", color: "var(--text-muted)",
               border: "1px solid var(--border)",
-              textDecoration: "none", fontFamily: "var(--font-body)",
+              fontFamily: "var(--font-body)",
+              cursor: "not-allowed",
             }}
           >
-            Connect via Zapier →
-          </a>
+            Connect via Zapier — Coming soon
+          </span>
         </div>
 
       </div>

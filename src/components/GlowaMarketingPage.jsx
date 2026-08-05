@@ -19,7 +19,7 @@ const DEPLOYMENT_STEPS = [
   { id: "google-business", title: "Add Glowa to your services on Google Business Profile", detail: "List it as a bookable service or add it to your profile description with the link.", tab: null },
   { id: "email-sig", title: "Update email signatures for all patient-facing staff", detail: "A one-line CTA in every outbound email adds a steady trickle of new intake starts.", tab: null },
   { id: "linktree", title: "Add your Glowa link to your Linktree / link-in-bio", detail: "Keep it above older links — most clicks happen on whatever sits at the top.", tab: null },
-  { id: "pinned-post", title: "Pin a post about Glowa to Instagram and Facebook", detail: "Show a before/after style preview and drive followers straight to your link.", tab: "Copy" },
+  { id: "pinned-post", title: "Pin a post about Glowa to Instagram and Facebook", detail: "Introduce your free AI skin analysis and drive followers straight to your link.", tab: "Copy" },
   { id: "qr-table-tent", title: "Print a QR code table-tent for your front desk and treatment rooms", detail: "Waiting patients are a captive, high-intent audience.", tab: "Digital Assets" },
   { id: "front-desk-pitch", title: "Train front-desk staff on the 15-second Glowa pitch", detail: "A short script goes a long way — see the Scripts tab.", tab: "Scripts" },
   { id: "reminder-texts", title: "Add your Glowa link to appointment reminder texts", detail: "Patients already expect a text from you — this one converts.", tab: "Texts" },
@@ -28,14 +28,14 @@ const DEPLOYMENT_STEPS = [
 ];
 
 const PAID_ADS = [
-  { id: "botox-30s", headline: "Upload a Photo. See Your Botox Results in 30 Seconds.", tag: "Botox / Neuromodulator", accent: "#c9a15a" },
-  { id: "stop-guessing", headline: "Stop Guessing With Your Face.", tag: "General / Retargeting", accent: "#8a8f9c" },
-  { id: "peptide-30s", headline: "See Your Peptide Results in 30 Seconds.", tag: "Peptide Therapy", accent: "#7a8f7a" },
-  { id: "not-a-filter", headline: "This Isn't a Beauty Filter. It's Clinically-Backed AI.", tag: "Brand / Trust", accent: "#5a6b8c" },
-  { id: "filler-before-book", headline: "See Your Filler Results Before You Book.", tag: "Filler", accent: "#a8788f" },
-  { id: "weight-loss", headline: "Curious What Weight Loss Will Look Like On You?", tag: "Weight Loss / GLP-1", accent: "#6b8f8a" },
-  { id: "20-years", headline: "See What You'll Look Like in 20 Years.", tag: "Prevention / Retinoid", accent: "#8f7a5a" },
-  { id: "old-inevitable", headline: "Old Is Inevitable. Looking It Is Optional.", tag: "Brand / Awareness", accent: "#5a5a6b" },
+  { id: "future-glow", headline: "Your future glow starts with one analysis.", tag: "Brand / Awareness", image: "/marketing/paid-ads/model5.jpeg" },
+  { id: "stop-guessing-ai", headline: "Stop guessing, start glowing. Skin analysis backed by AI.", tag: "AI Skin Analysis", image: "/marketing/paid-ads/model2.jpeg" },
+  { id: "personalized-scan", headline: "Your personalized glow is just one scan away.", tag: "Personalized Plan", image: "/marketing/paid-ads/model1.jpeg" },
+  { id: "deserves-plan", headline: "Because your skin deserves a personalized plan.", tag: "Personalized Plan", image: "/marketing/paid-ads/model8.jpeg" },
+  { id: "expert-approved", headline: "AI-powered, expert approved.", tag: "Trust / Credibility", image: "/marketing/paid-ads/model3.jpeg" },
+  { id: "future-consultations", headline: "Meet the future of skincare consultations.", tag: "Brand / Innovation", image: "/marketing/paid-ads/model7.jpeg" },
+  { id: "curiosity-to-consult", headline: "Turn curiosity into consultations.", tag: "Retargeting", image: "/marketing/paid-ads/model6.jpeg" },
+  { id: "confidence-glow", headline: "More confidence, more consultations, more glow.", tag: "Consultation Funnel", image: "/marketing/paid-ads/model4.png" },
 ];
 
 const DIGITAL_ASSETS = [
@@ -245,7 +245,7 @@ function PaidAdsPanel({ link }) {
       </div>
 
       <div style={{ fontSize: 12.5, color: "var(--text-muted)", marginBottom: 16, lineHeight: 1.5 }}>
-        <strong style={{ color: "var(--text-secondary)" }}>Creative library — in production.</strong> These are the ad concepts we're finalizing artwork for, sized for Meta (Facebook & Instagram) feed and story placements. Each card will become a one-click download.
+        <strong style={{ color: "var(--text-secondary)" }}>Creative library.</strong> Ready to download and post as-is, sized for Meta (Facebook & Instagram) feed placements. "Copy headline" grabs the on-image line for your ad platform's headline field.
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14 }}>
@@ -258,29 +258,25 @@ function PaidAdsPanel({ link }) {
 }
 
 function AdCreativeCard({ ad }) {
-  const [note, setNote] = useState(false);
   return (
     <div style={{ border: "1px solid var(--border)", borderRadius: 10, overflow: "hidden", background: "var(--surface)" }}>
-      <div style={{
-        aspectRatio: "1 / 1",
-        background: `linear-gradient(155deg, ${ad.accent}33, ${ad.accent}0d)`,
-        display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 14,
-      }}>
-        <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: ad.accent }}>
-          Glowa AI
-        </div>
-        <div style={{ fontFamily: "var(--font-display)", fontSize: 14.5, lineHeight: 1.3, color: "var(--text-primary)" }}>
-          {ad.headline}
-        </div>
-      </div>
+      <img
+        src={ad.image}
+        alt={ad.headline}
+        style={{ width: "100%", aspectRatio: "464 / 576", objectFit: "cover", display: "block" }}
+      />
       <div style={{ padding: "10px 12px" }}>
         <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 8 }}>{ad.tag}</div>
-        <button
-          onClick={() => { setNote(true); setTimeout(() => setNote(false), 2000); }}
-          style={{ ...ghostBtn, width: "100%", justifyContent: "center", fontSize: 12, padding: "6px 10px" }}
-        >
-          <DownloadIcon /> {note ? "Creative coming soon" : "Download"}
-        </button>
+        <div style={{ display: "flex", gap: 6 }}>
+          <a
+            href={ad.image}
+            download={`glowa-ad-${ad.id}${ad.image.slice(ad.image.lastIndexOf("."))}`}
+            style={{ ...ghostBtn, flex: 1, justifyContent: "center", fontSize: 12, padding: "6px 8px", textDecoration: "none" }}
+          >
+            <DownloadIcon /> Download
+          </a>
+          <CopyButton value={ad.headline} label="Copy headline" />
+        </div>
       </div>
     </div>
   );
@@ -329,26 +325,26 @@ function CopyPanel({ link }) {
     {
       title: "Headlines",
       items: [
-        "Upload a photo. See your results in 30 seconds.",
-        "Stop guessing with your face.",
-        "See it before you book it.",
-        "Old is inevitable. Looking it is optional.",
+        "Get your skin scored — free, in under 2 minutes.",
+        "Stop guessing what your skin needs.",
+        "Skip the intake clipboard. Start with 3 photos.",
+        "Know your skin. Own your plan.",
       ],
     },
     {
       title: "Instagram / Facebook captions",
       items: [
-        `Curious what you'd look like after treatment? Upload a photo and see an AI-simulated preview in 30 seconds — no appointment needed. Try it free: ${link || "[your Glowa link]"}`,
-        "You don't have to imagine it anymore. See your own face, your own results. Link in bio.",
-        `We built this so you never have to wonder "what if" again. Try Glowa AI free: ${link || "[your Glowa link]"}`,
+        `No more guessing at your first visit. Answer a few quick questions, snap 3 photos, and get a clinical-grade skin score with a personalized treatment plan — before you even walk in. Try it free: ${link || "[your Glowa link]"}`,
+        "Skip the clipboard. Our AI skin analysis tells you exactly where to focus — validated by a board-certified dermatologist. Link in bio.",
+        `We built this so your first visit starts with answers, not guesswork. Try Glowa AI free: ${link || "[your Glowa link]"}`,
       ],
     },
     {
       title: "Email subject lines",
       items: [
-        "See your results before your first visit",
-        "A 30-second preview of your treatment",
-        "Curious what's possible? Try this first.",
+        "Know your skin score before your next visit",
+        "Skip the paperwork — start with 3 photos",
+        "Your personalized treatment plan, before you book",
       ],
     },
   ];
@@ -383,10 +379,10 @@ function CopyRow({ text }) {
 function TextsPanel({ link }) {
   const url = link || "[your Glowa link]";
   const templates = [
-    { label: "Appointment reminder", body: `Hi {{FirstName}}, see you tomorrow at {{Time}}! While you wait, curious what your results could look like? Try a free preview: ${url}` },
-    { label: "Post-treatment follow-up", body: `Hi {{FirstName}}, how are you feeling after your visit? If you're already thinking about what's next, you can preview future treatments here: ${url}` },
-    { label: "Win-back / re-engagement", body: `Hi {{FirstName}}, it's been a while! See what's new — upload a photo and get a free AI preview of your next treatment: ${url}` },
-    { label: "New patient welcome", body: `Welcome to {{PracticeName}}! Before your first visit, try our free AI preview tool to explore your options: ${url}` },
+    { label: "Appointment reminder", body: `Hi {{FirstName}}, see you tomorrow at {{Time}}! Want to walk in already knowing your skin score? Get your free AI skin analysis first: ${url}` },
+    { label: "Post-treatment follow-up", body: `Hi {{FirstName}}, how are you feeling after your visit? Curious what to focus on next? Get your free AI skin analysis and a personalized plan: ${url}` },
+    { label: "Win-back / re-engagement", body: `Hi {{FirstName}}, it's been a while! See where your skin stands now — get a free AI skin analysis and personalized recommendations: ${url}` },
+    { label: "New patient welcome", body: `Welcome to {{PracticeName}}! Before your first visit, get a free AI skin analysis so we can build your plan together: ${url}` },
   ];
   return <TemplateList items={templates} />;
 }
@@ -395,9 +391,9 @@ function TextsPanel({ link }) {
 
 function ScriptsPanel() {
   const scripts = [
-    { label: "Front desk — 15 second pitch", body: `"Before you go, have you tried Glowa? You upload a photo and it shows you an AI preview of your results before you even book — a lot of our patients use it to decide which treatment to start with. Want me to send you the link?"` },
-    { label: "In-room — before consult", body: `"While Dr. {{ProviderName}} finishes up, want to try something quick? Upload a photo here and it'll show you a simulated preview of a few different options — it helps a lot of patients narrow down what they actually want to ask about today."` },
-    { label: "Checkout — after treatment", body: `"You're all set! One more thing — if you're already curious about what else might be worth trying down the line, we have a free tool that shows you a preview before you commit to anything. I'll text you the link."` },
+    { label: "Front desk — 15 second pitch", body: `"Before you go, have you tried Glowa? You answer a few quick questions and upload 3 photos, and it gives you a clinical-grade skin score plus a personalized treatment plan — a lot of our patients do it before their first visit so we already know where to focus. Want me to send you the link?"` },
+    { label: "In-room — before consult", body: `"While Dr. {{ProviderName}} finishes up, want to try something quick? It's a 2-minute AI skin analysis — it scores your skin and shows a few treatment options, which helps a lot of patients narrow down what they actually want to ask about today."` },
+    { label: "Checkout — after treatment", body: `"You're all set! One more thing — if you want a clearer picture of what to focus on next, we have a free AI skin analysis that builds you a personalized plan before your next visit. I'll text you the link."` },
   ];
   return <TemplateList items={scripts} italic />;
 }
@@ -422,7 +418,7 @@ function TemplateList({ items, italic }) {
 
 function WebsiteDeploymentPanel({ link }) {
   const url = link || "[your Glowa link]";
-  const snippet = `<a href="${url}" target="_blank" rel="noopener" style="display:inline-block;padding:12px 24px;border-radius:8px;background:#111;color:#fff;font-weight:600;text-decoration:none;">Try Glowa AI — See Your Results</a>`;
+  const snippet = `<a href="${url}" target="_blank" rel="noopener" style="display:inline-block;padding:12px 24px;border-radius:8px;background:#111;color:#fff;font-weight:600;text-decoration:none;">Try Glowa AI — Free Skin Analysis</a>`;
   const placements = [
     { title: "Homepage", detail: "Above the fold, in your nav bar, or both — it should be visible without scrolling." },
     { title: "Treatment pages", detail: "Add a treatment-specific CTA on every service page (Botox, filler, peptides, etc.) so patients researching that treatment can try it immediately." },

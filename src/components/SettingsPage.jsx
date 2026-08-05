@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { useAuth, apiClient } from "../lib/auth";
+import { supabase } from "../lib/supabaseClient";
 
 // ── Shared helpers ─────────────────────────────────────────────
 
@@ -52,6 +53,44 @@ function Input({ value, onChange, placeholder, type = "text", disabled }) {
         opacity: disabled ? 0.6 : 1,
       }}
     />
+  );
+}
+
+function PasswordInput({ value, onChange, placeholder, autoComplete, disabled }) {
+  const [focused, setFocused] = useState(false);
+  const [visible, setVisible] = useState(false);
+  return (
+    <div style={{ position: "relative" }}>
+      <input
+        type={visible ? "text" : "password"}
+        value={value || ""}
+        onChange={e => onChange(e.target.value)}
+        placeholder={placeholder}
+        autoComplete={autoComplete}
+        disabled={disabled}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        style={{
+          ...inputStyle,
+          borderColor: focused ? "var(--teal)" : "var(--border)",
+          opacity: disabled ? 0.6 : 1,
+          paddingRight: 40,
+        }}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible(v => !v)}
+        tabIndex={-1}
+        style={{
+          position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)",
+          width: 30, height: 30, borderRadius: 6, border: "none", background: "none",
+          color: "var(--text-muted)", cursor: "pointer", fontSize: 11.5, fontWeight: 600,
+          fontFamily: "var(--font-body)",
+        }}
+      >
+        {visible ? "Hide" : "Show"}
+      </button>
+    </div>
   );
 }
 
@@ -114,6 +153,18 @@ function ErrorBanner({ message }) {
     <div style={{
       background: "var(--red-subtle)", border: "1px solid var(--red)",
       borderRadius: 7, padding: "10px 14px", fontSize: 13, color: "var(--red)", marginBottom: 16,
+    }}>
+      {message}
+    </div>
+  );
+}
+
+function SuccessBanner({ message }) {
+  if (!message) return null;
+  return (
+    <div style={{
+      background: "var(--green-subtle)", border: "1px solid var(--green)",
+      borderRadius: 7, padding: "10px 14px", fontSize: 13, color: "var(--green)", marginBottom: 16,
     }}>
       {message}
     </div>
@@ -735,119 +786,114 @@ function TemplatesTab({ client, onUnauth }) {
   );
 }
 
-// ── Analysis Settings Tab ──────────────────────────────────────
+// ── Security Tab ────────────────────────────────────────────────
 
-function AnalysisSettingsTab({ settings, onSaved, client, onUnauth }) {
-  const { practiceSlug } = useAuth();
-  const concerns = settings?.concern_options || [];
+const MIN_PASSWORD_LENGTH = 8;
+
+function SecurityTab({ onUnauth }) {
+  const [email, setEmail] = useState("");
+  const [form, setForm] = useState({ current: "", next: "", confirm: "" });
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState(null);
-  // Local enabled state: concern key → boolean
-  const [enabled, setEnabled] = useState(() =>
-    Object.fromEntries(concerns.map(c => [c.key || c.id, c.enabled !== false]))
-  );
 
   useEffect(() => {
-    if (settings?.concern_options) {
-      setEnabled(Object.fromEntries(
-        settings.concern_options.map(c => [c.key || c.id, c.enabled !== false])
-      ));
-    }
-  }, [settings]);
+    supabase.auth.getUser().then(({ data }) => setEmail(data?.user?.email || ""));
+  }, []);
 
-  const toggle = (key) => {
-    setEnabled(prev => ({ ...prev, [key]: !prev[key] }));
+  const set = (field) => (val) => {
+    setForm(f => ({ ...f, [field]: val }));
     setSaved(false);
+    setError(null);
   };
 
   const handleSave = async () => {
-    setSaving(true);
     setError(null);
-    const updated = concerns.map(c => ({
-      ...c,
-      enabled: enabled[c.key || c.id] !== false,
-    }));
+
+    if (!form.current || !form.next || !form.confirm) {
+      setError("Fill in all three fields.");
+      return;
+    }
+    if (form.next.length < MIN_PASSWORD_LENGTH) {
+      setError(`New password must be at least ${MIN_PASSWORD_LENGTH} characters.`);
+      return;
+    }
+    if (form.next !== form.confirm) {
+      setError("New password and confirmation don't match.");
+      return;
+    }
+    if (form.next === form.current) {
+      setError("New password must be different from your current password.");
+      return;
+    }
+
+    setSaving(true);
     try {
-      const result = await client.patch(
-        `/api/dashboard/settings/${practiceSlug}/profile`,
-        { concern_options: updated }
-      );
-      onSaved(result);
+      const { error: verifyError } = await supabase.auth.signInWithPassword({
+        email,
+        password: form.current,
+      });
+      if (verifyError) {
+        setError("Current password is incorrect.");
+        setSaving(false);
+        return;
+      }
+
+      const { error: updateError } = await supabase.auth.updateUser({ password: form.next });
+      if (updateError) {
+        setError(updateError.message || "Failed to update password.");
+        setSaving(false);
+        return;
+      }
+
+      setForm({ current: "", next: "", confirm: "" });
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (e) {
-      if (e.message === "UNAUTHORIZED") onUnauth();
-      else setError("Failed to save.");
+      setError("Something went wrong. Please try again.");
     }
     setSaving(false);
   };
 
   return (
-    <div style={{ maxWidth: 640 }}>
-      <SectionHeader
-        title="Analysis Settings"
-        subtitle="Control which skin concerns appear in patient intake forms for this practice."
-      />
+    <div style={{ maxWidth: 480 }}>
+      <SectionHeader title="Security" subtitle="Update the password used to sign in to this dashboard." />
       <ErrorBanner message={error} />
-      <Card style={{ marginBottom: 16 }}>
-        {concerns.length === 0 ? (
-          <div style={{ fontSize: 13, color: "var(--text-muted)" }}>
-            No concern options configured. Contact support to set up your form configuration.
-          </div>
-        ) : (
-          <div>
-            {concerns.map((c, i) => {
-              const key = c.key || c.id;
-              const isEnabled = enabled[key] !== false;
-              return (
-                <div
-                  key={key}
-                  style={{
-                    display: "flex", alignItems: "center", gap: 14,
-                    padding: "13px 0",
-                    borderBottom: i < concerns.length - 1 ? "1px solid var(--border)" : "none",
-                  }}
-                >
-                  {/* Toggle */}
-                  <div
-                    onClick={() => toggle(key)}
-                    style={{
-                      width: 36, height: 20, borderRadius: 10, flexShrink: 0,
-                      background: isEnabled ? "var(--teal)" : "var(--border)",
-                      position: "relative", cursor: "pointer", transition: "background 0.2s",
-                    }}
-                  >
-                    <div style={{
-                      position: "absolute", top: 2, left: isEnabled ? 18 : 2,
-                      width: 16, height: 16, borderRadius: "50%",
-                      background: "white", transition: "left 0.2s",
-                      boxShadow: "0 1px 3px rgba(0,0,0,0.15)",
-                    }} />
-                  </div>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontSize: 13, fontWeight: 600, color: isEnabled ? "var(--text-primary)" : "var(--text-muted)" }}>
-                      {c.label}
-                    </div>
-                    {c.description && (
-                      <div style={{ fontSize: 11, color: "var(--text-muted)", marginTop: 1 }}>{c.description}</div>
-                    )}
-                  </div>
-                  <span style={{
-                    fontSize: 11, fontWeight: 600,
-                    color: isEnabled ? "var(--green)" : "var(--text-muted)",
-                  }}>
-                    {isEnabled ? "Active" : "Off"}
-                  </span>
-                </div>
-              );
-            })}
+      <SuccessBanner message={saved ? "Your password has been updated." : null} />
+      <Card>
+        {email && (
+          <div style={{ fontSize: 12, color: "var(--text-muted)", marginBottom: 20 }}>
+            Signed in as <span style={{ color: "var(--text-secondary)", fontWeight: 600 }}>{email}</span>
           </div>
         )}
+        <Field label="Current Password">
+          <PasswordInput
+            value={form.current}
+            onChange={set("current")}
+            placeholder="••••••••••••"
+            autoComplete="current-password"
+          />
+        </Field>
+        <Field label="New Password" hint={`At least ${MIN_PASSWORD_LENGTH} characters.`}>
+          <PasswordInput
+            value={form.next}
+            onChange={set("next")}
+            placeholder="••••••••••••"
+            autoComplete="new-password"
+          />
+        </Field>
+        <Field label="Confirm New Password">
+          <PasswordInput
+            value={form.confirm}
+            onChange={set("confirm")}
+            placeholder="••••••••••••"
+            autoComplete="new-password"
+          />
+        </Field>
+        <div style={{ paddingTop: 4 }}>
+          <SaveButton onClick={handleSave} saving={saving} saved={saved} label="Update Password" />
+        </div>
       </Card>
-      {concerns.length > 0 && (
-        <SaveButton onClick={handleSave} saving={saving} saved={saved} />
-      )}
     </div>
   );
 }
@@ -858,7 +904,7 @@ const TABS = [
   { id: "profile", label: "Practice Profile" },
   { id: "practitioners", label: "Practitioners" },
   { id: "templates", label: "Templates" },
-  { id: "analysis", label: "Analysis Settings" },
+  { id: "security", label: "Security" },
 ];
 
 export default function SettingsPage({ onUnauth }) {
@@ -972,13 +1018,8 @@ export default function SettingsPage({ onUnauth }) {
           onUnauth={handleUnauth}
         />
       )}
-      {activeTab === "analysis" && (
-        <AnalysisSettingsTab
-          settings={settings}
-          onSaved={handlePracticeSaved}
-          client={client}
-          onUnauth={handleUnauth}
-        />
+      {activeTab === "security" && (
+        <SecurityTab onUnauth={handleUnauth} />
       )}
 
     </div>

@@ -17,6 +17,7 @@ export default function Dashboard({ onUnauth }) {
 
   const [screen, setScreen] = useState("overview"); // "overview" | "patients" | "patient" | "session" | "progress" | "settings" | "messages" | "integrations" | "academy" | "marketing"
   const [patients, setPatients] = useState([]);
+  const [contacts, setContacts] = useState([]);
   const [selectedPatient, setSelectedPatient] = useState(null);
   const [selectedSession, setSelectedSession] = useState(null);
   const [sessionDetail, setSessionDetail] = useState(null);
@@ -38,6 +39,16 @@ export default function Dashboard({ onUnauth }) {
     setLoadingPatients(false);
   }, [token]);
 
+  const fetchContacts = useCallback(async () => {
+    try {
+      const data = await client.get("/api/dashboard/messages/contacts");
+      setContacts(Array.isArray(data) ? data : []);
+    } catch (e) {
+      if (e.message === "UNAUTHORIZED") { logout(); onUnauth(); }
+      // Non-fatal otherwise — the Home page's consult-request section just degrades to empty.
+    }
+  }, [token]);
+
   const fetchSession = useCallback(async (sessionId) => {
     setLoadingSession(true);
     setSessionDetail(null);
@@ -52,6 +63,7 @@ export default function Dashboard({ onUnauth }) {
   }, [token]);
 
   useEffect(() => { fetchPatients(); }, [fetchPatients]);
+  useEffect(() => { fetchContacts(); }, [fetchContacts]);
 
   const handleSelectPatient = (patient) => {
     setSelectedPatient(patient);
@@ -101,24 +113,16 @@ export default function Dashboard({ onUnauth }) {
       }}>
         {/* Logo */}
         <div style={{
-          padding: "20px 20px 18px",
+          padding: "14px 20px",
           borderBottom: "1px solid var(--border)",
           display: "flex", alignItems: "center", gap: 10,
         }}>
-          <div style={{
-            width: 32, height: 32, borderRadius: 8,
-            background: "linear-gradient(135deg, var(--teal) 0%, var(--teal-dark) 100%)",
-            display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
-          }}>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <circle cx="8" cy="5.5" r="3" stroke="white" strokeWidth="1.4" />
-              <path d="M2.5 14c0-3 2.4-5 5.5-5s5.5 2 5.5 5" stroke="white" strokeWidth="1.4" strokeLinecap="round" />
-            </svg>
-          </div>
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 700, color: "var(--text-primary)", letterSpacing: "-0.3px", fontFamily: "var(--font-display)", lineHeight: 1 }}>Glowa</div>
-            <div style={{ fontSize: 9.5, fontWeight: 600, color: "var(--text-muted)", letterSpacing: "0.08em", textTransform: "uppercase", marginTop: 1 }}>Clinical Intelligence</div>
-          </div>
+          <img
+            src="/logo-icon.png"
+            alt=""
+            style={{ width: 38, height: 38, objectFit: "contain", flexShrink: 0 }}
+          />
+          <span style={{ fontSize: 19, fontWeight: 700, color: "var(--text-primary)", letterSpacing: "-0.3px", fontFamily: "var(--font-display)", lineHeight: 1 }}>Glowa AI</span>
         </div>
 
         {/* Nav */}
@@ -138,8 +142,8 @@ export default function Dashboard({ onUnauth }) {
           </SideNavSection>
 
           <SideNavSection label="Grow">
-            <NavItem icon={<AcademyIcon />} label="Glowa Academy" active={screen === "academy"} onClick={() => { setScreen("academy"); setSelectedPatient(null); setSelectedSession(null); }} isNew />
             <NavItem icon={<MarketingIcon />} label="Glowa Marketing" active={screen === "marketing"} onClick={() => { setScreen("marketing"); setSelectedPatient(null); setSelectedSession(null); }} isNew />
+            <NavItem icon={<AcademyIcon />} label="Glowa Academy" comingSoon />
           </SideNavSection>
 
           {selectedPatient && (
@@ -225,8 +229,11 @@ export default function Dashboard({ onUnauth }) {
           {screen === "overview" && (
             <OverviewPanel
               patients={filteredPatients}
+              contacts={contacts}
               loading={loadingPatients}
               onSelectPatient={handleSelectPatient}
+              onMessagePatient={handleMessagePatient}
+              onViewAllPatients={() => { setScreen("patients"); setSelectedPatient(null); setSelectedSession(null); }}
               search={search}
             />
           )}
@@ -300,21 +307,26 @@ function SideNavSection({ label, children }) {
   );
 }
 
-function NavItem({ icon, label, active, onClick, badge, indent, isNew }) {
+function NavItem({ icon, label, active, onClick, badge, indent, isNew, comingSoon }) {
   return (
-    <button onClick={onClick} style={{
-      width: "100%", display: "flex", alignItems: "center", gap: 9,
-      padding: `7px ${indent ? "8px 7px 28px" : "10px 10px 10px"}`,
-      borderRadius: 7, border: "none", cursor: "pointer",
-      background: active ? "var(--teal-subtle)" : "transparent",
-      color: active ? "var(--teal)" : "var(--text-secondary)",
-      fontSize: 13, fontWeight: active ? 600 : 400,
-      fontFamily: "var(--font-body)",
-      textAlign: "left", transition: "all 0.12s",
-      marginBottom: 1,
-    }}>
+    <button
+      onClick={comingSoon ? undefined : onClick}
+      disabled={comingSoon}
+      style={{
+        width: "100%", display: "flex", alignItems: "center", gap: 9,
+        padding: `7px ${indent ? "8px 7px 28px" : "10px 10px 10px"}`,
+        borderRadius: 7, border: "none", cursor: comingSoon ? "not-allowed" : "pointer",
+        background: active ? "var(--teal-subtle)" : "transparent",
+        color: active ? "var(--teal)" : "var(--text-secondary)",
+        fontSize: 13, fontWeight: active ? 600 : 400,
+        fontFamily: "var(--font-body)",
+        textAlign: "left", transition: "all 0.12s",
+        marginBottom: 1,
+        opacity: comingSoon ? 0.55 : 1,
+      }}
+    >
       <span style={{ flexShrink: 0, opacity: active ? 1 : 0.6 }}>{icon}</span>
-      <span style={{ flex: 1 }}>{label}</span>
+      <span style={{ flex: 1, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{label}</span>
       {badge && (
         <span style={{
           fontSize: 10, fontWeight: 700,
@@ -322,7 +334,15 @@ function NavItem({ icon, label, active, onClick, badge, indent, isNew }) {
           borderRadius: 10, padding: "1px 6px",
         }}>{badge}</span>
       )}
-      {isNew && !badge && (
+      {comingSoon && (
+        <span style={{
+          fontSize: 9, fontWeight: 700, letterSpacing: "0.05em",
+          background: "transparent", color: "var(--text-muted)",
+          border: "1px solid var(--border)", borderRadius: 4, padding: "2px 8px",
+          textTransform: "uppercase", whiteSpace: "nowrap", flexShrink: 0,
+        }}>Soon</span>
+      )}
+      {isNew && !badge && !comingSoon && (
         <span style={{
           fontSize: 9, fontWeight: 700, letterSpacing: "0.06em",
           background: "var(--teal)", color: "#fff",

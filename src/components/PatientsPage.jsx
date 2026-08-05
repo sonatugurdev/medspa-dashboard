@@ -138,7 +138,7 @@ export default function PatientsPage({ patients, loading, onSelectPatient, onMes
           gap: 0, padding: "8px 18px",
           background: "var(--bg)", borderBottom: "1px solid var(--border)",
         }}>
-          {["", "Patient", "Status", "Top Concern", "Score", "Sessions", "Last Scan", ""].map((h, i) => (
+          {["", "Patient", "Status", "Top Concern", "Score", "Value", "Date", ""].map((h, i) => (
             <div key={i} style={{
               fontSize: 10.5, fontWeight: 700, textTransform: "uppercase",
               letterSpacing: "0.07em", color: "var(--text-muted)", padding: "4px 0",
@@ -244,12 +244,12 @@ function PatientRow({ patient: p, even, onClick, onMessage, isLast }) {
         )}
       </div>
 
-      {/* Sessions */}
-      <div style={{ fontSize: 12.5, fontWeight: 600, color: "var(--text-secondary)", fontFamily: "var(--font-mono)" }}>
-        {p.session_count ?? 0}
+      {/* Value */}
+      <div style={{ fontSize: 12.5, fontWeight: 700, color: p.potential_value != null ? "var(--teal)" : "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+        {p.potential_value != null ? `$${p.potential_value.toLocaleString()}` : "—"}
       </div>
 
-      {/* Last scan */}
+      {/* Date */}
       <div style={{ fontSize: 12, color: "var(--text-muted)" }}>
         {p.last_session_at ? timeAgo(p.last_session_at) : "—"}
       </div>
