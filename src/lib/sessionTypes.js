@@ -101,6 +101,7 @@
  * @property {any[]} [contraindications]
  * @property {TreatmentRecommendation[]} [homecare_recommendations] Consistently empty as of 2026-07 — confirm with backend before relying on it; SessionDetail.jsx falls back to filtering treatment_recommendations.
  * @property {TreatmentRecommendation[]} [in_clinic_recommendations] Consistently empty as of 2026-07 — confirm with backend before relying on it; SessionDetail.jsx falls back to filtering treatment_recommendations.
+ * @property {string} [facemap_url] Signed URL (1h expiry) for the Gemini-generated facemap split-screen image, or null if generation failed/hasn't happened for this session. Backend signs the stored path fresh on every fetch — never cache this URL past its expiry.
  */
 
 /**

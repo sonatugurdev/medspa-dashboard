@@ -104,7 +104,7 @@ export default function SessionDetail({ session, detail, loading }) {
 
           {/* Tab content */}
           {tab === "overview" && <OverviewTab analysis={analysis} patient={patient} session={detail.session} concerns={detail.concerns || []} onNavigateToClinical={() => goToTab("clinical")} />}
-          {tab === "skin_analysis" && <SkinAnalysisTab cv={cv} maskUrls={analysis.mask_urls || {}} />}
+          {tab === "skin_analysis" && <SkinAnalysisTab cv={cv} maskUrls={analysis.mask_urls || {}} facemapUrl={analysis.facemap_url} />}
           {tab === "clinical" && <ClinicalTab analysis={analysis} onNavigateToIntake={() => goToTab("intake")} />}
           {tab === "treatment" && <TreatmentTab analysis={analysis} onNavigateToClinical={() => goToTab("clinical")} />}
           {tab === "intake" && <IntakeTab patient={patient} session={detail.session} skinProfile={detail.session?.skin_profile} />}
@@ -304,7 +304,7 @@ function OverviewTab({ analysis, patient, session, concerns, onNavigateToClinica
 }
 
 // ── Skin Analysis Tab ──
-function SkinAnalysisTab({ cv, maskUrls }) {
+function SkinAnalysisTab({ cv, maskUrls, facemapUrl }) {
   const [activeMask, setActiveMask] = useState(null);
 
   const masks = CV_METRICS
@@ -316,6 +316,22 @@ function SkinAnalysisTab({ cv, maskUrls }) {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+
+      {/* Gemini facemap split-screen image */}
+      {facemapUrl && (
+        <SectionCard title="AI Facemap">
+          <div style={{ borderRadius: 8, overflow: "hidden", border: "1px solid var(--border)" }}>
+            <img
+              src={facemapUrl}
+              alt="AI-generated skin analysis facemap"
+              style={{ display: "block", width: "100%", height: "auto" }}
+            />
+          </div>
+          <div style={{ padding: "8px 2px 0", fontSize: 11.5, color: "var(--text-muted)" }}>
+            AI-estimated visualization — Gemini's own read of the photo, generated independently of the clinical scores elsewhere on this page.
+          </div>
+        </SectionCard>
+      )}
 
       {/* Mask overlays */}
       {masks.length > 0 && (
@@ -369,7 +385,7 @@ function SkinAnalysisTab({ cv, maskUrls }) {
         </SectionCard>
       )}
 
-      {masks.length === 0 && (
+      {masks.length === 0 && !facemapUrl && (
         <EmptyState message="No skin analysis data for this session." />
       )}
     </div>
