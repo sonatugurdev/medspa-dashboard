@@ -54,6 +54,11 @@ export default function SessionDetail({ session, detail, loading }) {
             {consentOnFile && (
               <span style={{ marginLeft: 10, color: "var(--green)", fontWeight: 600 }}>✓ Consent on file</span>
             )}
+            {detail.session?.consult_requested_at && (
+              <span style={{ marginLeft: 10, color: "var(--teal)", fontWeight: 600 }}>
+                ● Consult requested {formatDateTime(detail.session.consult_requested_at)}
+              </span>
+            )}
           </div>
         </div>
         {analysis.skin_score != null && (

@@ -201,7 +201,20 @@ function PatientRow({ patient: p, even, onClick, onMessage, isLast }) {
 
       {/* Name + email */}
       <div style={{ paddingLeft: 10 }}>
-        <div style={{ fontWeight: 600, fontSize: 13.5, color: "var(--text-primary)" }}>{p.name}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <span style={{ fontWeight: 600, fontSize: 13.5, color: "var(--text-primary)" }}>{p.name}</span>
+          {p.consult_requested_at && (
+            <span title={`Requested ${timeAgo(p.consult_requested_at)}`} style={{
+              display: "inline-flex", alignItems: "center", gap: 4,
+              fontSize: 10, fontWeight: 700, padding: "2px 7px",
+              borderRadius: 999, background: "var(--teal-subtle)", color: "var(--teal)",
+              border: "1px solid var(--teal)", whiteSpace: "nowrap",
+            }}>
+              <span style={{ width: 4, height: 4, borderRadius: "50%", background: "var(--teal)" }} />
+              Consult Requested
+            </span>
+          )}
+        </div>
         <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 1 }}>
           {p.age && `Age ${p.age}`}{p.email && ` · ${p.email}`}
         </div>

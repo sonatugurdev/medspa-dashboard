@@ -35,6 +35,7 @@
  * @typedef {Object} Session
  * @property {string} id
  * @property {string} created_at
+ * @property {string} [consult_requested_at] ISO timestamp of when the patient clicked "Book My Consultation" on Score Reveal, or null/absent if never requested. Independent of session status.
  * @property {string} [goals_text]
  * @property {string} [biggest_concern]
  * @property {SessionMedicalHistory} [medical_history]
