@@ -16,16 +16,38 @@ export default function OverviewPanel({ patients, contacts, loading, onSelectPat
     const conversionRate = 0.2;
     const pipeline = Math.round(analyzed * avgValue * conversionRate);
 
-    // Consult requests come from the Contact/CRM stage, not the intake patient record —
-    // most leads who request a consult haven't gone through the AI skin intake yet, so they
-    // have no patient_id at all. Join to a patient only when one exists, for score/value context.
+    // Consult requests are two independent signals for the same real-world event:
+    // (1) IntakeSession.consult_requested_at — set automatically when a patient clicks
+    //     "Book My Consultation" at the end of the AI intake flow. This is the primary,
+    //     reliable signal for anyone who's gone through intake.
+    // (2) Contact.stage manually progressed by staff into the CRM pipeline — covers
+    //     leads who ask to book without ever completing intake, so have no
+    //     consult_requested_at (or patient record) at all.
+    // A patient who triggers (1) is excluded from (2) so they only show up once.
     const patientsById = new Map(patients.map(p => [p.id, p]));
-    const consultRequests = (contacts || [])
+
+    const fromIntake = patients
+      .filter(p => p.consult_requested_at != null)
+      .map(p => ({
+        key: `patient-${p.id}`,
+        id: p.id,
+        name: p.name,
+        email: p.email,
+        top_concern: p.top_concern,
+        potential_value: p.potential_value,
+        last_session_at: p.last_session_at,
+        contact_stage: p.contact_stage,
+        requested_at: p.consult_requested_at,
+      }));
+    const intakePatientIds = new Set(fromIntake.map(p => p.id));
+
+    const fromCrmStage = (contacts || [])
       .filter(c => CONSULT_STAGES.includes(c.stage))
+      .filter(c => !(c.patient_id && intakePatientIds.has(c.patient_id)))
       .map(c => {
         const matched = c.patient_id ? patientsById.get(c.patient_id) : null;
         return {
-          key: c.id,
+          key: `contact-${c.id}`,
           id: matched?.id || null,
           name: `${c.first_name || ""} ${c.last_name || ""}`.trim() || "Unknown",
           email: c.email,
@@ -33,14 +55,19 @@ export default function OverviewPanel({ patients, contacts, loading, onSelectPat
           potential_value: matched?.potential_value ?? null,
           last_session_at: matched?.last_session_at || null,
           contact_stage: c.stage,
+          requested_at: matched?.consult_requested_at || c.created_at || null,
         };
       });
+
+    const consultRequests = [...fromIntake, ...fromCrmStage]
+      .sort((a, b) => new Date(b.requested_at || 0) - new Date(a.requested_at || 0));
     const consultValueRealized = consultRequests.reduce((s, p) => s + (p.potential_value || 0), 0);
 
-    // High-value leads: not yet in the consult pipeline, ranked by estimated value.
-    // Scoped to intake patients since a value estimate requires a plan or budget_range.
+    // High-value leads: not yet in the consult pipeline by either signal, ranked by
+    // estimated value. Scoped to intake patients since a value estimate requires a
+    // plan or budget_range.
     const highValueLeads = patients
-      .filter(p => !CONSULT_STAGES.includes(p.contact_stage) && p.potential_value != null)
+      .filter(p => p.consult_requested_at == null && !CONSULT_STAGES.includes(p.contact_stage) && p.potential_value != null)
       .sort((a, b) => b.potential_value - a.potential_value);
 
     // Top concerns frequency ("what patients want most")
