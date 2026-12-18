@@ -692,7 +692,7 @@ function ScoreDeltaCard({ scoreDelta, treatmentTrack }) {
 const CONCERN_COLORS = {
   overall:     'var(--teal)',
   wrinkles:    '#8B5CF6',
-  pore:        '#0E7A8A',
+  pore:        '#B86B4B',
   acne:        '#DC2626',
   age_spot:    '#D97706',
   redness:     '#EF4444',

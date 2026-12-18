@@ -76,7 +76,8 @@ export default function PatientsPage({ patients, loading, onSelectPatient, onMes
 
       {/* Filter bar */}
       <div style={{
-        background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 10,
+        background: "var(--surface-raised)", border: "1px solid var(--border)", borderRadius: 14,
+        boxShadow: "var(--shadow-soft)",
         padding: "10px 14px", display: "flex", alignItems: "center", gap: 8,
         marginBottom: 16, flexWrap: "wrap",
       }}>
@@ -130,7 +131,7 @@ export default function PatientsPage({ patients, loading, onSelectPatient, onMes
       </div>
 
       {/* Table */}
-      <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 12, overflow: "hidden" }}>
+      <div style={{ background: "var(--surface-raised)", border: "1px solid var(--border)", borderRadius: 16, overflow: "hidden", boxShadow: "var(--shadow-card)" }}>
         {/* Column headers */}
         <div style={{
           display: "grid",

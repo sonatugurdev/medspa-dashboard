@@ -7,18 +7,19 @@ import ProgressPage from "../components/ProgressPage";
 import SettingsPage from "../components/SettingsPage";
 import IntegrationsPage from "../components/IntegrationsPage";
 import MessagesPage from "../components/MessagesPage";
-import GlowaAcademyPage from "../components/GlowaAcademyPage";
 import GlowaMarketingPage from "../components/GlowaMarketingPage";
 import PatientsPage from "../components/PatientsPage";
+import PatientJourneyPage from "../components/PatientJourneyPage";
 
 export default function Dashboard({ onUnauth }) {
   const { token, logout } = useAuth();
   const client = apiClient(token);
 
-  const [screen, setScreen] = useState("overview"); // "overview" | "patients" | "patient" | "session" | "progress" | "settings" | "messages" | "integrations" | "academy" | "marketing"
+  const [screen, setScreen] = useState("overview"); // "overview" | "patients" | "journey" | "patient" | "session" | "progress" | "settings" | "messages" | "integrations" | "marketing"
   const [patients, setPatients] = useState([]);
   const [contacts, setContacts] = useState([]);
   const [selectedPatient, setSelectedPatient] = useState(null);
+  const [selectedContact, setSelectedContact] = useState(null);
   const [selectedSession, setSelectedSession] = useState(null);
   const [sessionDetail, setSessionDetail] = useState(null);
   const [loadingPatients, setLoadingPatients] = useState(true);
@@ -26,6 +27,7 @@ export default function Dashboard({ onUnauth }) {
   const [search, setSearch] = useState("");
   const [error, setError] = useState("");
   const [pendingMessageContact, setPendingMessageContact] = useState(null);
+  const [journeyReturnScreen, setJourneyReturnScreen] = useState("overview");
 
   const fetchPatients = useCallback(async () => {
     setLoadingPatients(true);
@@ -65,16 +67,43 @@ export default function Dashboard({ onUnauth }) {
   useEffect(() => { fetchPatients(); }, [fetchPatients]);
   useEffect(() => { fetchContacts(); }, [fetchContacts]);
 
-  const handleSelectPatient = (patient) => {
+  const handleSelectPatient = (patient, fromScreen = screen) => {
+    if (!patient?.name && !patient?.id) return;
     setSelectedPatient(patient);
+    setSelectedContact(null);
     setSelectedSession(null);
     setSessionDetail(null);
-    setScreen("patient");
+    setJourneyReturnScreen(fromScreen === "patients" ? "patients" : fromScreen === "messages" ? "messages" : "overview");
+    setScreen("journey");
+  };
+
+  const handleOpenProfileFromMessages = ({ patient, contact }) => {
+    const matched = patient || patients.find(p => p.id === contact?.patient_id) || null;
+    if (matched) {
+      handleSelectPatient(matched, "messages");
+      setSelectedContact(contact || null);
+      return;
+    }
+    const synthesized = {
+      id: contact?.patient_id || contact?.id,
+      name: `${contact?.first_name || ""} ${contact?.last_name || ""}`.trim() || "Unknown",
+      email: contact?.email,
+      phone: contact?.phone,
+      contact_stage: contact?.stage,
+      source: contact?.source,
+    };
+    setSelectedPatient(synthesized);
+    setSelectedContact(contact || null);
+    setSelectedSession(null);
+    setSessionDetail(null);
+    setJourneyReturnScreen("messages");
+    setScreen("journey");
   };
 
   const handleMessagePatient = (patient) => {
     setPendingMessageContact(patient);
     setSelectedPatient(null);
+    setSelectedContact(null);
     setSelectedSession(null);
     setScreen("messages");
   };
@@ -90,9 +119,18 @@ export default function Dashboard({ onUnauth }) {
       setScreen("patient");
       setSelectedSession(null);
       setSessionDetail(null);
+    } else if (screen === "patient") {
+      setScreen("journey");
+    } else if (screen === "journey") {
+      setScreen(journeyReturnScreen || "overview");
+      if (journeyReturnScreen !== "messages") {
+        setSelectedPatient(null);
+        setSelectedContact(null);
+      }
     } else {
       setScreen("overview");
       setSelectedPatient(null);
+      setSelectedContact(null);
     }
   };
 
@@ -110,6 +148,7 @@ export default function Dashboard({ onUnauth }) {
         borderRight: "1px solid var(--border)",
         display: "flex", flexDirection: "column",
         height: "100vh",
+        boxShadow: "var(--shadow-soft)",
       }}>
         {/* Logo */}
         <div style={{
@@ -128,26 +167,26 @@ export default function Dashboard({ onUnauth }) {
         {/* Nav */}
         <nav style={{ padding: "12px 10px", flex: 1, overflowY: "auto" }}>
           <SideNavSection label="Practice">
-            <NavItem icon={<HomeIcon />} label="Home" active={screen === "overview"} onClick={() => { setScreen("overview"); setSelectedPatient(null); setSelectedSession(null); }} />
-            <NavItem icon={<PatientsIcon />} label="Glowa Contacts" active={["patients", "patient", "session"].includes(screen)} onClick={() => { setScreen("patients"); setSelectedPatient(null); setSelectedSession(null); }} badge={patients.length || null} />
+            <NavItem icon={<HomeIcon />} label="Home" active={screen === "overview"} onClick={() => { setScreen("overview"); setSelectedPatient(null); setSelectedContact(null); setSelectedSession(null); }} />
+            <NavItem icon={<PatientsIcon />} label="Glowa Contacts" active={["patients", "journey", "patient", "session"].includes(screen)} onClick={() => { setScreen("patients"); setSelectedPatient(null); setSelectedContact(null); setSelectedSession(null); }} badge={patients.length || null} />
             <NavItem
               icon={<MessagesIcon />}
               label="Messages"
               active={screen === "messages"}
-              onClick={() => { setScreen("messages"); setSelectedPatient(null); setSelectedSession(null); }}
+              onClick={() => { setScreen("messages"); setSelectedPatient(null); setSelectedContact(null); setSelectedSession(null); }}
             />
-            <NavItem icon={<IntegrationsIcon />} label="Integrations" active={screen === "integrations"} onClick={() => { setScreen("integrations"); setSelectedPatient(null); setSelectedSession(null); }} />
-            <NavItem icon={<ProgressIcon />} label="Patient Progress" active={screen === "progress"} onClick={() => { setScreen("progress"); setSelectedPatient(null); setSelectedSession(null); }} />
-            <NavItem icon={<SettingsIcon />} label="Glowa Settings" active={screen === "settings"} onClick={() => { setScreen("settings"); setSelectedPatient(null); setSelectedSession(null); }} />
+            <NavItem icon={<IntegrationsIcon />} label="Integrations" active={screen === "integrations"} onClick={() => { setScreen("integrations"); setSelectedPatient(null); setSelectedContact(null); setSelectedSession(null); }} />
+            <NavItem icon={<ProgressIcon />} label="Patient Progress" active={screen === "progress"} onClick={() => { setScreen("progress"); setSelectedPatient(null); setSelectedContact(null); setSelectedSession(null); }} />
+            <NavItem icon={<SettingsIcon />} label="Glowa Settings" active={screen === "settings"} onClick={() => { setScreen("settings"); setSelectedPatient(null); setSelectedContact(null); setSelectedSession(null); }} />
           </SideNavSection>
 
           <SideNavSection label="Grow">
-            <NavItem icon={<MarketingIcon />} label="Glowa Marketing" active={screen === "marketing"} onClick={() => { setScreen("marketing"); setSelectedPatient(null); setSelectedSession(null); }} isNew />
-            <NavItem icon={<AcademyIcon />} label="Glowa Academy" comingSoon />
+            <NavItem icon={<MarketingIcon />} label="Glowa Marketing" active={screen === "marketing"} onClick={() => { setScreen("marketing"); setSelectedPatient(null); setSelectedContact(null); setSelectedSession(null); }} isNew />
           </SideNavSection>
 
           {selectedPatient && (
             <SideNavSection label={selectedPatient.name.split(" ")[0]}>
+              <NavItem icon={<ProfileIcon />} label="Patient Journey" active={screen === "journey"} onClick={() => { setScreen("journey"); setSelectedSession(null); setSessionDetail(null); }} />
               <NavItem icon={<ProfileIcon />} label="Intake Summary" active={screen === "patient"} onClick={() => { setScreen("patient"); setSelectedSession(null); setSessionDetail(null); }} />
               {selectedPatient.sessions?.map(s => (
                 <NavItem
@@ -180,11 +219,11 @@ export default function Dashboard({ onUnauth }) {
         {/* Topbar */}
         <header style={{
           height: 56, flexShrink: 0,
-          background: "var(--surface)", borderBottom: "1px solid var(--border)",
+          background: "var(--surface-raised)", borderBottom: "1px solid var(--border)",
           display: "flex", alignItems: "center", padding: "0 24px",
           gap: 16,
         }}>
-          {screen !== "overview" && (
+          {screen !== "overview" && screen !== "journey" && (
             <button onClick={handleBack} style={{
               padding: "5px 10px", borderRadius: 6, fontSize: 12,
               border: "1px solid var(--border)", background: "transparent",
@@ -233,7 +272,7 @@ export default function Dashboard({ onUnauth }) {
               loading={loadingPatients}
               onSelectPatient={handleSelectPatient}
               onMessagePatient={handleMessagePatient}
-              onViewAllPatients={() => { setScreen("patients"); setSelectedPatient(null); setSelectedSession(null); }}
+              onViewAllPatients={() => { setScreen("patients"); setSelectedPatient(null); setSelectedContact(null); setSelectedSession(null); }}
               search={search}
             />
           )}
@@ -246,6 +285,17 @@ export default function Dashboard({ onUnauth }) {
               onMessagePatient={handleMessagePatient}
               search={search}
               onSearchChange={setSearch}
+            />
+          )}
+
+          {screen === "journey" && selectedPatient && (
+            <PatientJourneyPage
+              patient={selectedPatient}
+              contact={selectedContact}
+              onBack={handleBack}
+              onMessagePatient={handleMessagePatient}
+              onViewIntake={selectedPatient.id ? () => setScreen("patient") : undefined}
+              onUnauth={() => { logout(); onUnauth(); }}
             />
           )}
 
@@ -269,6 +319,8 @@ export default function Dashboard({ onUnauth }) {
               onUnauth={() => { logout(); onUnauth(); }}
               initialPatientToOpen={pendingMessageContact}
               onInitialPatientHandled={() => setPendingMessageContact(null)}
+              patients={patients}
+              onOpenProfile={handleOpenProfileFromMessages}
             />
           )}
           {screen === "progress" && (
@@ -279,9 +331,6 @@ export default function Dashboard({ onUnauth }) {
           )}
           {screen === "integrations" && (
             <IntegrationsPage onUnauth={() => { logout(); onUnauth(); }} />
-          )}
-          {screen === "academy" && (
-            <GlowaAcademyPage />
           )}
           {screen === "marketing" && (
             <GlowaMarketingPage />
@@ -359,10 +408,10 @@ function Breadcrumb({ screen, patient, session }) {
       : screen === "progress" ? ["Patient Progress"]
         : screen === "integrations" ? ["Integrations"]
           : screen === "messages" ? ["Messages"]
-            : screen === "academy" ? ["Grow", "Glowa Academy"]
-              : screen === "marketing" ? ["Grow", "Glowa Marketing"]
+            : screen === "marketing" ? ["Grow", "Glowa Marketing"]
+              : screen === "journey" ? ["Patient Journey"]
                 : ["Glowa Contacts"];
-  if (patient && !["settings", "progress", "integrations", "overview", "academy", "marketing"].includes(screen)) parts.push(patient.name);
+  if (patient && !["settings", "progress", "integrations", "overview", "marketing"].includes(screen)) parts.push(patient.name);
   if (session && screen === "session") parts.push(`Scan · ${formatDate(session.created_at)}`);
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--text-muted)" }}>
@@ -434,14 +483,6 @@ const IntegrationsIcon = () => (
 const MessagesIcon = () => (
   <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
     <path d="M1.5 3.5a1.5 1.5 0 011.5-1.5h7a1.5 1.5 0 011.5 1.5v5a1.5 1.5 0 01-1.5 1.5H5l-2.5 2v-2H3a1.5 1.5 0 01-1.5-1.5v-5z"/>
-  </svg>
-);
-
-const AcademyIcon = () => (
-  <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M1.5 5l5-3 5 3-5 3-5-3z" />
-    <path d="M4 6.5v2.5c0 1 1.1 2 2.5 2s2.5-1 2.5-2V6.5" />
-    <path d="M11.5 5v3.5" />
   </svg>
 );
 
