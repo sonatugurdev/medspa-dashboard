@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth, apiClient } from "../lib/auth";
+import PatientMemoryPanel from "./PatientMemoryPanel";
+import { buildAiSuggestPayload, localAiSuggestions } from "../lib/patientJourney";
 
 // ── MessagesPage ────────────────────────────────────────────────
 //
@@ -30,20 +32,7 @@ const FILTERS = [
   { id: "starred", label: "Starred" },
 ];
 
-const LEAD_STAGES = [
-  { value: "nurturing", label: "Nurturing" },
-  { value: "consult_requested", label: "Consult Requested" },
-  { value: "consult_booked", label: "Consult Booked" },
-  { value: "converted", label: "Converted" },
-];
-const PATIENT_STAGES = [
-  { value: "active", label: "Active" },
-  { value: "follow_up", label: "Follow-up" },
-  { value: "retention", label: "Retention" },
-  { value: "dormant", label: "Dormant" },
-];
-
-export default function MessagesPage({ onUnauth, initialPatientToOpen, onInitialPatientHandled }) {
+export default function MessagesPage({ onUnauth, initialPatientToOpen, onInitialPatientHandled, patients = [], onOpenProfile }) {
   const { token } = useAuth();
   const client = apiClient(token);
 
@@ -52,6 +41,7 @@ export default function MessagesPage({ onUnauth, initialPatientToOpen, onInitial
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState(null);
   const [detail, setDetail] = useState(null);
+  const [journey, setJourney] = useState(null);
   const [loadingList, setLoadingList] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [error, setError] = useState(null);
@@ -115,7 +105,10 @@ export default function MessagesPage({ onUnauth, initialPatientToOpen, onInitial
 
   useEffect(() => {
     if (selectedId) loadDetail(selectedId);
-    else setDetail(null);
+    else {
+      setDetail(null);
+      setJourney(null);
+    }
   }, [selectedId, loadDetail]);
 
   // Poll the open thread so message statuses (queued → sent/failed) and new
@@ -152,7 +145,7 @@ export default function MessagesPage({ onUnauth, initialPatientToOpen, onInitial
       margin: "-28px -28px -40px",
       height: "calc(100vh - 56px)",
       display: "grid",
-      gridTemplateColumns: "320px 1fr 320px",
+      gridTemplateColumns: "300px 1fr 340px",
       background: "var(--bg)",
       overflow: "hidden",
     }}>
@@ -204,6 +197,7 @@ export default function MessagesPage({ onUnauth, initialPatientToOpen, onInitial
           <ConversationThread
             detail={detail}
             client={client}
+            journey={journey}
             onSent={handleSent}
             onUnauth={onUnauth}
           />
@@ -218,15 +212,19 @@ export default function MessagesPage({ onUnauth, initialPatientToOpen, onInitial
         display: "flex", flexDirection: "column",
       }}>
         {detail ? (
-          <ContextPanel
+          <PatientMemoryPanel
             contact={detail.contact}
+            messages={detail.messages}
+            patient={patients.find(p => p.id === detail.contact.patient_id) || null}
             client={client}
             onContactUpdated={handleContactUpdated}
             onUnauth={onUnauth}
+            onOpenProfile={onOpenProfile}
+            onJourneyLoaded={setJourney}
           />
         ) : (
           <div style={{ padding: 18, fontSize: 12, color: "var(--text-muted)" }}>
-            Select a conversation to see contact details.
+            Select a conversation to see their memory and journey.
           </div>
         )}
       </aside>
@@ -374,7 +372,7 @@ function StageBadge({ stage, contactType }) {
 
 // ── Conversation thread ─────────────────────────────────────────
 
-function ConversationThread({ detail, client, onSent, onUnauth }) {
+function ConversationThread({ detail, client, journey, onSent, onUnauth }) {
   const [channel, setChannel] = useState(detail.primary_channel || "sms");
   const [body, setBody] = useState("");
   const [subject, setSubject] = useState("");
@@ -420,14 +418,19 @@ function ConversationThread({ detail, client, onSent, onUnauth }) {
 
   const handleAiSuggest = async () => {
     setLoadingAi(true);
+    const payload = buildAiSuggestPayload({
+      conversationId: detail.id,
+      contact: detail.contact,
+      journey,
+    });
     try {
-      const data = await client.post(`/api/dashboard/messages/ai/suggest`, {
-        conversation_id: detail.id,
-      });
-      setAiSuggestions(data.suggestions || []);
+      const data = await client.post(`/api/dashboard/messages/ai/suggest`, payload);
+      const suggestions = data.suggestions || [];
+      setAiSuggestions(suggestions.length ? suggestions : localAiSuggestions({ contact: detail.contact, journey }));
       setAiFlags(data.flags || []);
     } catch (e) {
       if (e.message === "UNAUTHORIZED") onUnauth();
+      else setAiSuggestions(localAiSuggestions({ contact: detail.contact, journey }));
     }
     setLoadingAi(false);
   };
@@ -769,240 +772,6 @@ function applyTemplateVars(text, contact) {
     .replace(/\{\{first_name\}\}/g, contact.first_name || "")
     .replace(/\{\{last_name\}\}/g, contact.last_name || "")
     .replace(/\{\{name\}\}/g, `${contact.first_name || ""} ${contact.last_name || ""}`.trim());
-}
-
-// ── Context panel (right side) ──────────────────────────────────
-
-function ContextPanel({ contact, client, onContactUpdated, onUnauth }) {
-  const [patientContext, setPatientContext] = useState(null);
-  const [editingName, setEditingName] = useState(false);
-  const [nameDraft, setNameDraft] = useState({ first_name: "", last_name: "" });
-
-  useEffect(() => {
-    if (contact.contact_type === "patient" && contact.patient_id) {
-      // Fetch the patient's most recent intake data using the existing dashboard endpoint
-      client.get(`/api/dashboard/patients/${contact.patient_id}/progress`)
-        .then(setPatientContext)
-        .catch(() => setPatientContext(null));
-    } else {
-      setPatientContext(null);
-    }
-  }, [contact.id]);
-
-  useEffect(() => {
-    setEditingName(false);
-    setNameDraft({ first_name: contact.first_name || "", last_name: contact.last_name || "" });
-  }, [contact.id]);
-
-  const updateStage = async (newStage) => {
-    try {
-      const updated = await client.patch(`/api/dashboard/messages/contacts/${contact.id}`, { stage: newStage });
-      onContactUpdated(updated);
-    } catch (e) {
-      if (e.message === "UNAUTHORIZED") onUnauth();
-    }
-  };
-
-  const saveName = async () => {
-    setEditingName(false);
-    const trimmed = {
-      first_name: nameDraft.first_name.trim(),
-      last_name: nameDraft.last_name.trim(),
-    };
-    if (trimmed.first_name === (contact.first_name || "") && trimmed.last_name === (contact.last_name || "")) return;
-    try {
-      const updated = await client.patch(`/api/dashboard/messages/contacts/${contact.id}`, trimmed);
-      onContactUpdated(updated);
-    } catch (e) {
-      if (e.message === "UNAUTHORIZED") onUnauth();
-    }
-  };
-
-  const isPatient = contact.contact_type === "patient";
-  const stages = isPatient ? PATIENT_STAGES : LEAD_STAGES;
-
-  return (
-    <div style={{ overflowY: "auto", padding: "18px 18px 24px" }}>
-      <div style={{
-        fontSize: 10.5, fontWeight: 700, textTransform: "uppercase",
-        letterSpacing: "0.08em", color: "var(--text-muted)", marginBottom: 8,
-      }}>{isPatient ? "Patient" : "Lead"}</div>
-
-      {editingName ? (
-        <div style={{ display: "flex", gap: 6, marginBottom: 14 }}>
-          <input
-            autoFocus
-            value={nameDraft.first_name}
-            onChange={e => setNameDraft(d => ({ ...d, first_name: e.target.value }))}
-            onBlur={saveName}
-            onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setEditingName(false); }}
-            placeholder="First name"
-            style={{
-              width: "50%", padding: "5px 8px", borderRadius: 6, fontSize: 14, fontWeight: 700,
-              border: "1px solid var(--teal)", background: "var(--bg)",
-              color: "var(--text-primary)", fontFamily: "var(--font-display)", outline: "none",
-            }}
-          />
-          <input
-            value={nameDraft.last_name}
-            onChange={e => setNameDraft(d => ({ ...d, last_name: e.target.value }))}
-            onBlur={saveName}
-            onKeyDown={e => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") setEditingName(false); }}
-            placeholder="Last name"
-            style={{
-              width: "50%", padding: "5px 8px", borderRadius: 6, fontSize: 14, fontWeight: 700,
-              border: "1px solid var(--teal)", background: "var(--bg)",
-              color: "var(--text-primary)", fontFamily: "var(--font-display)", outline: "none",
-            }}
-          />
-        </div>
-      ) : (
-        <div
-          onClick={() => setEditingName(true)}
-          title="Click to edit name"
-          style={{
-            fontSize: 15, fontWeight: 700, color: "var(--text-primary)",
-            fontFamily: "var(--font-display)", marginBottom: 14, cursor: "pointer",
-          }}
-        >
-          {`${contact.first_name || ""} ${contact.last_name || ""}`.trim() || "Unknown"}
-        </div>
-      )}
-
-      <InfoRow label="Phone" value={contact.phone || "—"} />
-      <InfoRow label="Email" value={contact.email || "—"} />
-      <InfoRow label="Source" value={contact.source || "—"} />
-      <InfoRow label="Created" value={formatTimestamp(contact.created_at)} />
-
-      <SectionLabel>Stage</SectionLabel>
-      <select
-        value={contact.stage}
-        onChange={e => updateStage(e.target.value)}
-        style={{
-          width: "100%", padding: "7px 10px", borderRadius: 6,
-          border: "1px solid var(--border)", background: "var(--bg)",
-          fontSize: 12.5, color: "var(--text-primary)",
-          fontFamily: "var(--font-body)", outline: "none",
-          marginBottom: 14,
-        }}
-      >
-        {stages.map(s => <option key={s.value} value={s.value}>{s.label}</option>)}
-      </select>
-
-      <SectionLabel>Consent</SectionLabel>
-      <ConsentRow label="SMS" granted={contact.sms_consent} />
-      <ConsentRow label="Email" granted={contact.email_consent} />
-
-      {isPatient && patientContext && (
-        <>
-          <SectionLabel>Clinical Context</SectionLabel>
-          <ClinicalContext data={patientContext} />
-        </>
-      )}
-
-      {!isPatient && (
-        <>
-          <SectionLabel>Funnel</SectionLabel>
-          <div style={{
-            background: "var(--bg)", border: "1px solid var(--border)",
-            borderRadius: 7, padding: "10px 12px", fontSize: 12,
-            color: "var(--text-secondary)", lineHeight: 1.55,
-          }}>
-            {leadStageDescription(contact.stage)}
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-function InfoRow({ label, value }) {
-  return (
-    <div style={{ display: "flex", padding: "5px 0", fontSize: 12 }}>
-      <div style={{ width: 70, color: "var(--text-muted)" }}>{label}</div>
-      <div style={{ flex: 1, color: "var(--text-primary)", wordBreak: "break-word" }}>{value}</div>
-    </div>
-  );
-}
-
-function SectionLabel({ children }) {
-  return (
-    <div style={{
-      fontSize: 10, fontWeight: 700, textTransform: "uppercase",
-      letterSpacing: "0.09em", color: "var(--text-muted)",
-      marginTop: 18, marginBottom: 6,
-    }}>{children}</div>
-  );
-}
-
-function ConsentRow({ label, granted }) {
-  return (
-    <div style={{ display: "flex", alignItems: "center", padding: "4px 0", fontSize: 12 }}>
-      <div style={{ flex: 1, color: "var(--text-secondary)" }}>{label}</div>
-      <span style={{
-        fontSize: 10.5, fontWeight: 600,
-        padding: "2px 8px", borderRadius: 4,
-        color: granted ? "var(--green)" : "var(--text-muted)",
-        background: granted ? "rgba(34, 139, 89, 0.08)" : "var(--bg)",
-        border: "1px solid " + (granted ? "var(--green)" : "var(--border)"),
-      }}>{granted ? "Granted" : "Not granted"}</span>
-    </div>
-  );
-}
-
-function ClinicalContext({ data }) {
-  const allergies = data?.allergies_lifestyle?.known_allergies || {};
-  const activeAllergies = Object.entries(allergies).filter(([_, v]) => v).map(([k]) => k.replace(/_/g, " "));
-  const meds = data?.medical_history?.medication_flags || {};
-  const activeMeds = Object.entries(meds).filter(([_, v]) => v).map(([k]) => k.replace(/_/g, " "));
-  const treatments = data?.skin_profile?.previous_treatments || [];
-
-  return (
-    <div style={{ fontSize: 12, color: "var(--text-secondary)" }}>
-      <InfoRow label="Skin type" value={data?.skin_profile?.skin_type || "—"} />
-      {activeAllergies.length > 0 && (
-        <div style={{
-          marginTop: 6, padding: "6px 10px",
-          background: "var(--red-subtle)", border: "1px solid var(--red)",
-          borderRadius: 6, color: "var(--red)", fontSize: 11.5,
-        }}>
-          <strong>Allergies:</strong> {activeAllergies.join(", ")}
-        </div>
-      )}
-      {activeMeds.length > 0 && (
-        <div style={{
-          marginTop: 6, padding: "6px 10px",
-          background: "var(--bg)", border: "1px solid var(--border)",
-          borderRadius: 6, fontSize: 11.5,
-        }}>
-          <strong>Medications:</strong> {activeMeds.join(", ")}
-        </div>
-      )}
-      {treatments.length > 0 && (
-        <div style={{ marginTop: 8 }}>
-          <div style={{ fontSize: 11, color: "var(--text-muted)", marginBottom: 4 }}>Previous treatments</div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-            {treatments.map(t => (
-              <span key={t} style={{
-                fontSize: 10.5, padding: "2px 7px", borderRadius: 10,
-                background: "var(--teal-subtle)", color: "var(--teal)",
-                textTransform: "capitalize",
-              }}>{t.replace(/_/g, " ")}</span>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function leadStageDescription(stage) {
-  return {
-    nurturing: "Building rapport. Send welcome offer and educational content.",
-    consult_requested: "They've shown interest. Confirm consultation booking.",
-    consult_booked: "Consult is on the calendar. Send pre-consult prep.",
-    converted: "Converted to patient. Move to clinical workflow.",
-  }[stage] || "—";
 }
 
 // ── Empty states ────────────────────────────────────────────────

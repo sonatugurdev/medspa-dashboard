@@ -240,7 +240,15 @@ export default function OverviewPanel({ patients, contacts, loading, onSelectPat
             key={p.key}
             patient={p}
             isLast={i === arr.length - 1}
-            onClick={p.id ? () => onSelectPatient(patients.find(pt => pt.id === p.id)) : undefined}
+            onClick={() => onSelectPatient(patients.find(pt => pt.id === p.id) || {
+              id: p.id,
+              name: p.name,
+              email: p.email,
+              top_concern: p.top_concern,
+              contact_stage: p.contact_stage,
+              consult_requested_at: p.requested_at,
+              last_session_at: p.last_session_at,
+            })}
             onMessage={() => onMessagePatient({ id: p.id, name: p.name, email: p.email })}
           />
         ))}
@@ -426,8 +434,8 @@ function Avatar({ name, size }) {
 function InsightCard({ insight }) {
   const colors = {
     warn: { bg: "var(--amber-subtle)", border: "#f5d9a0", dot: "var(--amber)", text: "var(--amber)" },
-    info: { bg: "#e5edfb", border: "#c9d8f3", dot: "#2a6fdb", text: "#2a6fdb" },
-    teal: { bg: "var(--teal-subtle)", border: "#b3d8db", dot: "var(--teal)", text: "var(--teal)" },
+    info: { bg: "var(--sage-subtle)", border: "#c9d9cf", dot: "var(--sage)", text: "var(--sage)" },
+    teal: { bg: "var(--accent-subtle)", border: "var(--champagne)", dot: "var(--accent)", text: "var(--accent)" },
   };
   const c = colors[insight.type];
   return (
@@ -444,9 +452,10 @@ function InsightCard({ insight }) {
 function KPITile({ label, value, sub, accent, warn }) {
   return (
     <div style={{
-      background: "var(--surface)", borderRadius: 12, padding: "15px 17px",
-      border: warn ? "1px solid #f5d9a0" : "1px solid var(--border)",
-      borderLeft: warn ? "4px solid var(--amber)" : accent ? "4px solid var(--teal)" : "1px solid var(--border)",
+      background: "var(--surface-raised)", borderRadius: 16, padding: "16px 18px",
+      border: warn ? "1px solid #ead7b4" : "1px solid var(--border)",
+      borderLeft: warn ? "4px solid var(--amber)" : accent ? "4px solid var(--accent)" : "1px solid var(--border)",
+      boxShadow: "var(--shadow-soft)",
     }}>
       <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--text-muted)", marginBottom: 8 }}>{label}</div>
       <div style={{
@@ -500,7 +509,7 @@ function formatMoney(n) {
 }
 
 // Shared styles
-const card = { background: "var(--surface)", border: "1px solid var(--border)", borderRadius: 12, overflow: "hidden" };
+const card = { background: "var(--surface-raised)", border: "1px solid var(--border)", borderRadius: 16, overflow: "hidden", boxShadow: "var(--shadow-card)" };
 const cardHead = { display: "flex", alignItems: "center", justifyContent: "space-between", padding: "13px 18px", borderBottom: "1px solid var(--border)" };
 const cardTitle = { fontFamily: "var(--font-display)", fontSize: 16, color: "var(--text-primary)", fontWeight: 400 };
 const cardSub = { fontSize: 12, color: "var(--text-muted)", marginTop: 1 };

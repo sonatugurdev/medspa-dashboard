@@ -44,17 +44,17 @@ export default function Login() {
       <div style={{
         position: "fixed", top: "-20%", right: "-10%",
         width: 600, height: 600, borderRadius: "50%",
-        background: "radial-gradient(circle, rgba(15,123,140,0.08) 0%, transparent 70%)",
+        background: "radial-gradient(circle, rgba(184,107,75,0.10) 0%, transparent 70%)",
         pointerEvents: "none",
       }} />
 
       <div style={{
         position: "relative", zIndex: 1,
         width: 420, padding: "48px 44px",
-        background: "var(--surface)",
+        background: "var(--surface-raised)",
         border: "1px solid var(--border)",
-        borderRadius: 16,
-        boxShadow: "0 24px 64px rgba(0,0,0,0.24), 0 4px 16px rgba(0,0,0,0.12)",
+        borderRadius: 20,
+        boxShadow: "0 24px 64px rgba(31,27,24,0.08), 0 4px 16px rgba(31,27,24,0.04)",
       }}>
         {/* Logo */}
         <div style={{ marginBottom: 36 }}>
