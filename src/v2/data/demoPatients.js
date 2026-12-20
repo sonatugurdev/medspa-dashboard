@@ -2317,7 +2317,11 @@ export const DEMO_PATIENTS = [
         "src": "Dr. Ruiz"
       }
     ],
-    "photo": "/v2/portraits/danielle.jpg"
+    "photo": "/v2/portraits/danielle.jpg",
+    "routine": {
+      "am": ["Gentle fragrance-free cleanser", "Barrier repair moisturizer", "Mineral SPF 50"],
+      "pm": ["Gentle fragrance-free cleanser", "Soothing moisturizer"]
+    }
   },
   {
     "id": "denise",

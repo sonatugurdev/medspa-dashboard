@@ -67,7 +67,24 @@ export default function VoiceCard({ message }) {
             <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z" /></svg>
           )}
         </button>
-        <div className="vc-bar"><i style={{ width: `${width}%` }} /></div>
+        <div
+          className="vc-bar"
+          role="slider"
+          aria-label="Call playback position"
+          aria-valuemin={0}
+          aria-valuemax={dur}
+          aria-valuenow={Math.round(t)}
+          onClick={(e) => {
+            if (!dur) return;
+            const rect = e.currentTarget.getBoundingClientRect();
+            const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+            const next = ratio * dur;
+            setT(next);
+            if (audioRef.current) audioRef.current.currentTime = next;
+          }}
+        >
+          <i style={{ width: `${width}%` }} />
+        </div>
         <span className="vc-timer">{formatDuration(t)} / {formatDuration(dur)}</span>
       </div>
       <p className="vc-sum">{message.summary}</p>

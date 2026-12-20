@@ -203,8 +203,9 @@
   background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
   min-height: 520px; display: flex; flex-direction: column;
 }
-.glowa-v2 .col-head { padding: 18px 18px 12px; display: flex; align-items: center; gap: 10px; background: #fff; }
+.glowa-v2 .col-head { padding: 18px 18px 10px; display: flex; align-items: flex-start; gap: 10px; background: #fff; }
 .glowa-v2 .col-head h2 { margin: 0; font-size: 16.5px; font-weight: 700; color: var(--ink); }
+.glowa-v2 .col-desc { margin: 3px 0 0; font-size: 12px; color: var(--muted); font-weight: 500; }
 .glowa-v2 .col-head .cnt {
   margin-left: auto; font-size: 13px; font-weight: 600; color: var(--muted);
   background: #F3F4F7; border-radius: 999px; padding: 2px 9px;
@@ -341,7 +342,7 @@
 .glowa-v2 .vc-time { margin-left: auto; font-weight: 500; color: var(--faint); }
 .glowa-v2 .vc-player { display: flex; align-items: center; gap: 12px; margin: 12px 0 10px; }
 .glowa-v2 .vc-play { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--nav); color: #fff; display: grid; place-items: center; flex: none; }
-.glowa-v2 .vc-bar { flex: 1; height: 4px; border-radius: 999px; background: #EEEAE4; overflow: hidden; }
+.glowa-v2 .vc-bar { flex: 1; height: 4px; border-radius: 999px; background: #EEEAE4; overflow: hidden; cursor: pointer; }
 .glowa-v2 .vc-bar i { display: block; height: 100%; width: 0; background: #3C4453; border-radius: 999px; }
 .glowa-v2 .vc-timer { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; flex: none; }
 .glowa-v2 .vc-sum { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ink-2); }
@@ -350,8 +351,8 @@
   color: var(--ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #C9CDD4;
 }
 .glowa-v2 .vc-transcript { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 7px; }
-.glowa-v2 .vt-line { display: grid; grid-template-columns: 92px 1fr; gap: 10px; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
-.glowa-v2 .vt-who { font-weight: 600; color: var(--ink); }
+.glowa-v2 .vt-line { display: grid; grid-template-columns: 108px 1fr; gap: 10px; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
+.glowa-v2 .vt-who { font-weight: 600; color: var(--ink); white-space: nowrap; }
 .glowa-v2 .vt-line.gv .vt-who { color: var(--muted); }
 
 .glowa-v2 .composer { background: #fff; border-top: 1px solid var(--line); padding: 12px 24px 16px; }

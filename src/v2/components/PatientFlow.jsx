@@ -3,9 +3,9 @@ import { MiniScoreRing } from "./ScoreRing";
 import { CalIcon, ChatIcon, SearchIcon } from "./Icons";
 
 const COLS = [
-  { key: "nurturing", label: "Nurturing" },
-  { key: "booked", label: "Consult Booked" },
-  { key: "followup", label: "Follow-Up" },
+  { key: "nurturing", label: "Nurturing", desc: "New prospects chatting with Glowa" },
+  { key: "booked", label: "Consult Booked", desc: "Confirmed in Mindbody · review the brief first" },
+  { key: "followup", label: "Follow-Up", desc: "Returning patients · check-ins and next visits" },
 ];
 
 export default function PatientFlow({
@@ -86,12 +86,15 @@ export default function PatientFlow({
           {COLS.map((col) => {
             const inCol = entries
               .filter((e) => e.act.stage === col.key)
-              .sort((a, b) => ((b.act.needsClinic ? 1 : 0) - (a.act.needsClinic ? 1 : 0)) || (b.act.sort - a.act.sort));
+              .sort((a, b) => ((b.act.needsClinic ? 1 : 0) - (a.act.needsClinic ? 1 : 0)) || (a.act.sort - b.act.sort));
             const shown = inCol.filter((e) => matchesFilter(e, filter) && matchesQuery(e.person, q));
             return (
               <div className="col" key={col.key}>
                 <div className="col-head">
-                  <h2>{col.label}</h2>
+                  <div>
+                    <h2>{col.label}</h2>
+                    <p className="col-desc">{col.desc}</p>
+                  </div>
                   <span className="cnt">{shown.length}</span>
                 </div>
                 <div className="col-body">

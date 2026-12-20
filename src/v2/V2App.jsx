@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth, apiClient } from "../lib/auth";
-import { readDataMode, writeDataMode } from "./allowlist";
+import { isV2DemoUser, readDataMode, writeDataMode } from "./allowlist";
 import {
   DEMO_CLINIC,
   DEMO_DAYS,
@@ -57,13 +57,14 @@ function liveDays() {
   return days;
 }
 
-export default function V2App({ user, profile, onSwitchToV1 }) {
+export default function V2App({ user, profile, onSwitchToV1, forceDemo = false }) {
   const { token, logout } = useAuth();
   const client = useMemo(() => apiClient(token), [token]);
-  const [mode, setMode] = useState(() => readDataMode());
+  const startInDemo = forceDemo || isV2DemoUser(user) || Boolean(profile?.showcase) || readDataMode() === "demo";
+  const [mode, setMode] = useState(() => (startInDemo ? "demo" : "live"));
   const [screen, setScreen] = useState("flow");
-  const [people, setPeople] = useState(() => (readDataMode() === "demo" ? cloneDemoPeople() : []));
-  const [loading, setLoading] = useState(mode === "live");
+  const [people, setPeople] = useState(() => (startInDemo ? cloneDemoPeople() : []));
+  const [loading, setLoading] = useState(!startInDemo);
   const [error, setError] = useState("");
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
@@ -119,7 +120,7 @@ export default function V2App({ user, profile, onSwitchToV1 }) {
       const demo = cloneDemoPeople();
       setPeople(demo);
       setNotes(Object.fromEntries(demo.map((p) => [p.id, p.notes || ""])));
-      setActiveId(demo.find((p) => p.id === "danielle")?.id || demo[0]?.id || null);
+      setActiveId(demo.find((p) => p.id === "rachel")?.id || demo[0]?.id || null);
       setLoading(false);
       setError("");
     } else {
@@ -269,7 +270,7 @@ export default function V2App({ user, profile, onSwitchToV1 }) {
             range7={range7}
             filter={filter}
             query={query}
-            greeting={greetingForHour()}
+            greeting={mode === "demo" ? "Good afternoon" : greetingForHour()}
             clinicianFirst={clinician.firstName}
             onFilter={setFilter}
             onQuery={setQuery}

@@ -111,6 +111,8 @@ Enable it with either:
 
 Allowlisted users can switch back to v1 from the v2 footer. Use the Live / Demo control in the v2 header to toggle real clinic data versus the 12-patient showcase dataset.
 
+`demov2@gmail.com` is a built-in v2 demo login. If that account has no practice in `medspa-backend`, sign-in still opens Glowa Dashboard v2 in Demo Mode with the Lumen Aesthetics showcase. Extra demo emails can be added with `VITE_V2_DEMO_EMAILS`.
+
 ---
 
 ## 3. What the endpoints return

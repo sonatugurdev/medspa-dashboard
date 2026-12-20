@@ -3,7 +3,7 @@ import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import { AuthContext, apiClient } from "./lib/auth";
 import { supabase } from "./lib/supabaseClient";
-import { isV2Allowlisted, readPreferV1, writePreferV1 } from "./v2/allowlist";
+import { isV2Allowlisted, isV2DemoUser, readPreferV1, showcaseProfileFor, writePreferV1 } from "./v2/allowlist";
 
 const V2App = lazy(() => import("./v2/V2App.jsx"));
 
@@ -27,6 +27,7 @@ export default function App() {
   const [profileError, setProfileError] = useState("");
   const [path, setPath] = useState(window.location.pathname);
   const [preferV1, setPreferV1] = useState(() => readPreferV1());
+  const [forceDemo, setForceDemo] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -60,10 +61,27 @@ export default function App() {
     }
     let cancelled = false;
     setProfileError("");
+    setForceDemo(false);
+    if (isV2DemoUser(session.user)) {
+      setProfile(showcaseProfileFor(session.user));
+      setForceDemo(true);
+      return;
+    }
     apiClient(session.access_token).get("/api/dashboard/me")
-      .then(data => { if (!cancelled) setProfile(data); })
+      .then(data => {
+        if (cancelled) return;
+        setProfile(data);
+        setForceDemo(isV2DemoUser(session.user));
+      })
       .catch(e => {
         if (cancelled) return;
+        // Demo / allowlisted v2 accounts can inspect the showcase even when
+        // medspa-backend has no practice mapped to this login.
+        if (isV2Allowlisted(session.user) || isV2DemoUser(session.user)) {
+          setProfile(showcaseProfileFor(session.user));
+          setForceDemo(true);
+          return;
+        }
         if (e.message === "UNAUTHORIZED") logout();
         else setProfileError("We couldn't load your practice. Please try signing in again.");
       });
@@ -108,6 +126,7 @@ export default function App() {
             <V2App
               user={session.user}
               profile={profile}
+              forceDemo={forceDemo || isV2DemoUser(session.user) || Boolean(profile?.showcase)}
               onSwitchToV1={() => {
                 writePreferV1(true);
                 setPreferV1(true);
