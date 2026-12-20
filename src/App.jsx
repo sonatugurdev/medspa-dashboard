@@ -1,8 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import { AuthContext, apiClient } from "./lib/auth";
 import { supabase } from "./lib/supabaseClient";
+import { isV2Allowlisted, readPreferV1, writePreferV1 } from "./v2/allowlist";
+
+const V2App = lazy(() => import("./v2/V2App.jsx"));
 
 function navigate(to) {
   if (window.location.pathname !== to) window.history.pushState({}, "", to);
@@ -23,6 +26,7 @@ export default function App() {
   const [profile, setProfile] = useState(undefined);
   const [profileError, setProfileError] = useState("");
   const [path, setPath] = useState(window.location.pathname);
+  const [preferV1, setPreferV1] = useState(() => readPreferV1());
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -89,13 +93,58 @@ export default function App() {
     );
   }
 
+  const allowlisted = Boolean(session && isV2Allowlisted(session.user));
+  const showV2 = allowlisted && !preferV1;
+
   return (
     <AuthContext.Provider value={{
       token: session?.access_token || "",
       practiceSlug: profile?.practice_slug || "",
       logout,
     }}>
-      {session ? <Dashboard onUnauth={logout} /> : <Login />}
+      {session ? (
+        showV2 ? (
+          <Suspense fallback={<Spinner />}>
+            <V2App
+              user={session.user}
+              profile={profile}
+              onSwitchToV1={() => {
+                writePreferV1(true);
+                setPreferV1(true);
+              }}
+            />
+          </Suspense>
+        ) : (
+          <>
+            <Dashboard onUnauth={logout} />
+            {allowlisted && (
+              <button
+                type="button"
+                onClick={() => {
+                  writePreferV1(false);
+                  setPreferV1(false);
+                }}
+                style={{
+                  position: "fixed",
+                  right: 16,
+                  bottom: 16,
+                  zIndex: 40,
+                  padding: "8px 12px",
+                  borderRadius: 999,
+                  border: "1px solid var(--border)",
+                  background: "var(--surface)",
+                  color: "var(--text-secondary)",
+                  fontSize: 12,
+                  cursor: "pointer",
+                  boxShadow: "0 8px 24px rgba(0,0,0,0.08)",
+                }}
+              >
+                Switch to Glowa v2
+              </button>
+            )}
+          </>
+        )
+      ) : <Login />}
     </AuthContext.Provider>
   );
 }
