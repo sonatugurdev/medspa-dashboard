@@ -96,7 +96,22 @@ vercel --prod
 
 ### Login
 
-Open the deployed URL. Enter the `DASHBOARD_API_KEY` you set in Render. Done.
+Open the deployed URL and sign in with the clinic's Supabase email and password.
+
+### Glowa Dashboard v2 (allowlisted preview)
+
+v2 is isolated under `src/v2/` and does not change the v1 dashboard for regular users. After sign-in, only allowlisted accounts land in v2.
+
+Enable it with either:
+
+1. **Environment allowlist** — set `VITE_V2_DASHBOARD_EMAILS` to a comma-separated list of emails.
+   - Local: add it to `.env.local`, then restart `npm run dev`.
+   - Vercel: Project → Settings → Environment Variables → add `VITE_V2_DASHBOARD_EMAILS` for Production/Preview, then redeploy so Vite can bake the value in.
+2. **Supabase metadata** — set `dashboard_version` to `"v2"` on the user's `app_metadata` or `user_metadata`.
+
+Allowlisted users can switch back to v1 from the v2 footer. Use the Live / Demo control in the v2 header to toggle real clinic data versus the 12-patient showcase dataset.
+
+`demov2@gmail.com` is a built-in v2 demo login. If that account has no practice in `medspa-backend`, sign-in still opens Glowa Dashboard v2 in Demo Mode with the Lumen Aesthetics showcase. Extra demo emails can be added with `VITE_V2_DEMO_EMAILS`.
 
 ---
 
